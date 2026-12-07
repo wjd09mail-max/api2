@@ -87,6 +87,12 @@ public final class Stocks {
         }
     }
 
+    /** "코스피" / "코스닥" / "" */
+    public String marketOf(String code) {
+        for (Item it : items) if (it.code.equals(code)) return it.market == null ? "" : it.market;
+        return "";
+    }
+
     public int size() {
         return items.size();
     }

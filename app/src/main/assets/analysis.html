@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>매수 종목 vs 지수 분석</title>
+<style>
+:root{--bg:#0e131d;--card:#161e2d;--line:#263149;--tx:#e8edf7;--mu:#8592ad;--ac:#4f8cff;--up:#ff5d5d;--dn:#4f9dff;--ix:#a7b1c7}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px}
+header{position:sticky;top:0;z-index:5;background:#0e131dee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;gap:8px}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+a.back,button,select{background:#26324b;color:var(--tx);border:0;border-radius:9px;padding:8px 11px;font-size:14px;text-decoration:none}
+button.pri{background:var(--ac)}
+main{padding:10px 12px 40px;max-width:1100px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.mu{color:var(--mu);font-size:13px}.up{color:var(--up)}.dn{color:var(--dn)}
+h2{font-size:15px;margin:0 0 8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--mu);font-weight:600;text-align:right;padding:6px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{text-align:right;padding:7px 4px;border-bottom:1px solid #1d263a;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+.tbl{overflow-x:auto}
+.grid{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+@media(min-width:1000px){.grid{grid-template-columns:1fr 1fr 1fr}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px;margin-top:6px}.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
+.kv{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:6px}.kv b{font-weight:700}
+.badge{font-size:11.5px;padding:2px 7px;border-radius:9px;background:#26324b;color:var(--mu)}
+.empty{color:var(--mu);text-align:center;padding:24px 8px}
+svg text{font-family:inherit}
+</style>
+</head>
+<body>
+<header><a class="back" id="back" href="/">← 앱</a><h1>📈 매수 종목 vs 지수</h1>
+<select id="tic"><option value="1">1분봉</option><option value="3">3분봉</option><option value="5">5분봉</option></select><button class="pri" id="reload">↻</button></header>
+<main>
+ <div class="card"><div class="mu" id="info">불러오는 중…</div></div>
+ <div class="card"><h2>한눈에 보기 <span class="mu">— 매수 시점 = 0분 · 0%</span></h2><div id="ov"></div><div class="legend" id="ovl"></div></div>
+ <div class="card"><h2>종목별 요약</h2><div class="tbl" id="tbl"></div>
+  <div class="mu" style="margin-top:6px">초과수익 = 종목 수익률 − 같은 기간 지수 수익률 (매도한 종목은 매도 시점 기준)</div></div>
+ <div class="grid" id="cards"></div>
+</main>
+<script>
+const PIN=new URLSearchParams(location.search).get('t')||'';
+document.getElementById('back').href='/?t='+encodeURIComponent(PIN);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f=n=>Math.round(n).toLocaleString('ko-KR');
+const sg=v=>v==null?'-':(v>0?'+':'')+Number(v).toFixed(2)+'%';
+const cls=v=>v>0?'up':v<0?'dn':'';
+const PAL=['#ffb020','#ff5d5d','#3ddc97','#c084fc','#4fd1ff','#ff8a3d','#f472b6','#a3e635','#facc15','#60a5fa'];
+let D=null;
+async function load(){
+ $('#info').textContent='불러오는 중… (종목 수에 따라 몇 초 걸립니다)';
+ try{const r=await fetch('/api/analysis',{method:'POST',headers:{'X-PIN':PIN,'Content-Type':'application/json'},body:JSON.stringify({tic:+$('#tic').value})});
+  const j=await r.json();if(!j.ok){$('#info').textContent='⚠ '+(j.msg||'불러오기 실패');return;}D=j.data;render();}
+ catch(e){$('#info').textContent='⚠ 앱과 연결할 수 없습니다';}}
+function tm(buyT,x){if(!buyT)return '+'+Math.round(x)+'분';const p=buyT.split(':');let m=(+p[0])*60+(+p[1])+Math.round(x);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+function nice(span){const r=span/4,p=Math.pow(10,Math.floor(Math.log10(r||1)));const c=[1,2,2.5,5,10].map(k=>k*p).find(k=>k>=r)||10*p;return c;}
+/** series:[{pts,color,dash,w,label}] */
+function chart(el,series,o){const W=Math.max(260,el.clientWidth||320),H=o.h||200,L=44,R=10,T=10,B=24;
+ let xs=[],ys=[0];series.forEach(s=>s.pts.forEach(p=>{xs.push(p[0]);ys.push(p[1]);}));
+ if(!xs.length){el.innerHTML='<div class="empty">분봉 데이터가 없습니다</div>';return;}
+ let x0=0,x1=Math.max(5,...xs);if(o.sellX>0)x1=Math.max(x1,o.sellX);
+ let y0=Math.min(...ys),y1=Math.max(...ys);if(y1-y0<1){y0-=.5;y1+=.5;}const pad=(y1-y0)*.08;y0-=pad;y1+=pad;
+ const X=x=>L+(x-x0)/(x1-x0)*(W-L-R),Y=y=>T+(y1-y)/(y1-y0)*(H-T-B);
+ let g='';const st=nice(y1-y0);
+ for(let v=Math.ceil(y0/st)*st;v<=y1+1e-9;v+=st){const yy=Y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="${Math.abs(v)<1e-9?'#5a6b8f':'#232d43'}" stroke-width="${Math.abs(v)<1e-9?1.4:1}"/><text x="${L-5}" y="${yy+4}" fill="#8592ad" font-size="11" text-anchor="end">${(v>0?'+':'')+(+v.toFixed(2))}%</text>`;}
+ const xst=nice(x1-x0);for(let v=0;v<=x1+1e-9;v+=xst){const xx=X(v);g+=`<line x1="${xx}" x2="${xx}" y1="${T}" y2="${H-B}" stroke="#1d263a"/><text x="${xx}" y="${H-7}" fill="#8592ad" font-size="11" text-anchor="${xx>W-30?'end':'middle'}">${o.clock?tm(o.clock,v):'+'+Math.round(v)+'분'}</text>`;}
+ if(o.sellX>0){const xx=X(o.sellX);g+=`<line x1="${xx}" x2="${xx}" y1="${T}" y2="${H-B}" stroke="#4f9dff" stroke-dasharray="4 3"/><text x="${xx>W-40?xx-3:xx+3}" y="${T+11}" fill="#4f9dff" font-size="11" text-anchor="${xx>W-40?'end':'start'}">매도</text>`;}
+ g+=`<circle cx="${X(0)}" cy="${Y(0)}" r="3.5" fill="#ff5d5d"/><text x="${X(0)+5}" y="${Y(0)-6}" fill="#ff5d5d" font-size="11">매수</text>`;
+ series.forEach(s=>{if(!s.pts.length)return;const d=s.pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
+  g+=`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.w||2}" ${s.dash?`stroke-dasharray="${s.dash}"`:''} stroke-linejoin="round"/>`;});
+ el.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;}
+function render(){const I=D.items;const src=D.ix_src||{};
+ $('#info').innerHTML=`${esc(D.date)} · ${D.tic}분봉 · ${esc(D.time)} 기준 · 오늘 매수 기록 ${I.filter(x=>!x.carry).length}종목${I.some(x=>x.carry)?` + 이전 매수 보유 ${I.filter(x=>x.carry).length}종목(09:00부터)`:''}<br>지수: 코스피 ${esc(src['001']||'-')} · 코스닥 ${esc(src['101']||'-')}`;
+ if(!I.length){$('#ov').innerHTML='<div class="empty">오늘 매수한 종목이나 보유 종목이 없습니다</div>';$('#tbl').innerHTML='';$('#cards').innerHTML='';$('#ovl').innerHTML='';return;}
+ // 한눈에
+ const ovS=I.map((x,i)=>({pts:x.stock,color:PAL[i%PAL.length],w:2})),ixs=[];
+ const k1=I.find(x=>x.ix==='001'),k2=I.find(x=>x.ix==='101');
+ if(k1&&k1.index.length)ixs.push({pts:k1.index,color:'#a7b1c7',dash:'5 4',w:1.6});if(k2&&k2.index.length)ixs.push({pts:k2.index,color:'#6b7a99',dash:'2 3',w:1.6});
+ chart($('#ov'),[...ixs,...ovS],{h:240});
+ $('#ovl').innerHTML=I.map((x,i)=>`<span><i style="background:${PAL[i%PAL.length]}"></i>${esc(x.name)}</span>`).join('')+(k1?`<span><i style="background:#a7b1c7"></i>코스피(첫 종목 기준)</span>`:'')+(k2?`<span><i style="background:#6b7a99"></i>코스닥(첫 종목 기준)</span>`:'');
+ // 표
+ const rows=I.map(x=>{const s=x.sell_s!=null?x.sell_s:x.last_s,i=x.sell_s!=null?x.sell_i:x.last_i,ex=s!=null&&i!=null?s-i:null;return{x,s,i,ex};});
+ $('#tbl').innerHTML=`<table><tr><th>종목</th><th>시장</th><th>매수</th><th>매도</th><th>종목</th><th>지수</th><th>초과수익</th><th>최고</th><th>최저</th></tr>${rows.map(({x,s,i,ex})=>`<tr><td><b>${esc(x.name)}</b><div class="mu">${esc(x.cond||'')}</div></td><td>${esc(x.market)}</td><td>${esc(x.buy_t)}<div class="mu">${x.buy_px?f(x.buy_px):''}</div></td><td>${x.held?'<span class="badge">보유</span>':esc(x.sell_t)}</td>
+  <td class="${cls(s)}">${sg(s)}</td><td class="${cls(i)}">${sg(i)}</td><td class="${cls(ex)}"><b>${sg(ex)}</b></td><td class="up">${sg(x.hi)}</td><td class="dn">${sg(x.lo)}</td></tr>`).join('')}</table>`;
+ // 종목별
+ $('#cards').innerHTML=I.map((x,k)=>`<div class="card"><h2>${esc(x.name)} <span class="mu">${x.code} · ${esc(x.market)}</span>${x.held?'<span class="badge">보유 중</span>':''}${x.carry?'<span class="badge">이전 매수</span>':''}</h2>
+  <div id="c${k}"></div><div class="legend"><span><i style="background:#ffb020"></i>${esc(x.name)}</span><span><i style="background:#a7b1c7"></i>${x.ix==='101'?'코스닥':'코스피'}</span></div>
+  <div class="kv"><span>매수 ${esc(x.buy_t)} · ${x.buy_px?f(x.buy_px)+'원':''}</span>${x.sell_t?`<span>매도 ${esc(x.sell_t)}</span>`:''}
+  <span>종목 <b class="${cls(rows[k].s)}">${sg(rows[k].s)}</b></span><span>지수 <b class="${cls(rows[k].i)}">${sg(rows[k].i)}</b></span><span>초과 <b class="${cls(rows[k].ex)}">${sg(rows[k].ex)}</b></span></div></div>`).join('');
+ I.forEach((x,k)=>chart($('#c'+k),[{pts:x.index,color:'#a7b1c7',dash:'5 4',w:1.6},{pts:x.stock,color:'#ffb020',w:2.2}],{h:190,clock:x.buy_t,sellX:x.sell_x}));}
+$('#reload').onclick=load;$('#tic').onchange=load;
+let rt=null;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>D&&render(),200);});
+load();setInterval(()=>{if(!document.hidden)load();},60000);
+</script>
+</body>
+</html>

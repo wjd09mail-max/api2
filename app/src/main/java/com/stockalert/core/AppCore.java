@@ -17,6 +17,7 @@ import java.security.SecureRandom;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -24,8 +25,8 @@ import java.util.Map;
 
 /** 앱 본체: 설정 + 카카오 + 엔진 + 내장 웹서버(127.0.0.1) */
 public final class AppCore {
-    public static final String VERSION = "3.7.0";
-    public static final String BUILD_DATE = "2026-11-26";
+    public static final String VERSION = "3.8.0";
+    public static final String BUILD_DATE = "2026-12-07";
     public final Store cfg;
     public final Kakao kakao;
     public final Engine engine;
@@ -33,6 +34,9 @@ public final class AppCore {
     public final Account account;
     public final Stocks stocks;
     public final Reports reports;
+    public final Story story;
+    public final Analysis analysis;
+    private final Map<String, String> pages = new HashMap<>();
     public final Kakao.Notifier notifier;
     public final String token;          // 내장 웹서버 접근 토큰 (다른 앱의 접근 차단)
     private final String page;
@@ -49,10 +53,18 @@ public final class AppCore {
         this.reports = new Reports(engine, trader, account);
         this.stocks = new Stocks(cfg, account, new File(configFile.getAbsoluteFile().getParentFile(), "stocks.json"));
         engine.setTrader(trader);
+        this.story = new Story(cfg, engine, trader, kakao, new File(configFile.getAbsoluteFile().getParentFile(), "story.json"));
+        trader.story = story;
+        this.analysis = new Analysis(engine, trader, account, stocks);
         this.page = pageHtml;
         byte[] b = new byte[18];
         new SecureRandom().nextBytes(b);
         this.token = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+    }
+
+    /** 추가 화면 (예: analysis.html) */
+    public void addPage(String name, String html) {
+        if (html != null) pages.put(name, html);
     }
 
     public boolean isServing() {
@@ -252,6 +264,7 @@ public final class AppCore {
     private Object[] route(String method, String path, Map<String, String> q, Map<String, String> headers, String body) {
         if ("GET".equals(method)) {
             if ("/".equals(path) || "/index.html".equals(path)) return new Object[]{200, HTML, page};
+            if (pages.containsKey(path.substring(1))) return new Object[]{200, HTML, pages.get(path.substring(1))};
             if (path.startsWith("/api/report/")) {
                 String t = headers.get("x-pin");
                 if (t == null) t = q.get("t");
@@ -364,7 +377,17 @@ public final class AppCore {
                 return new Object[]{true, "조건식 저장됨. " + r[1]};
             }
             case "/api/trade/settings": {
-                String[] nums = {"buy_amount", "take_profit", "stop_loss", "trail_pct", "max_buys", "max_positions", "max_loss", "index_stop", "index_sell", "bear_min", "bear_cnt", "auto_pct", "auto_min", "auto_cnt", "auto_wait", "sl_confirm", "tp_bear_min"};
+                String[] nums = {"buy_amount", "take_profit", "stop_loss", "trail_pct", "max_buys", "max_positions", "max_loss", "index_stop", "index_sell", "bear_min", "bear_cnt", "auto_pct", "auto_min", "auto_cnt", "auto_wait", "sl_confirm", "tp_bear_min",
+                        "hoga_mult", "hoga_side", "hoga_act", "hoga_hold", "auto_hside", "auto_hmult"};
+                if (b.containsKey("hoga_mult")) {
+                    double hm = Json.d(Json.s(b.get("hoga_mult")), -1);
+                    if (hm != 0 && (hm < 1 || hm > 50)) return new Object[]{false, "호가 배수는 0(끔) 또는 1~50"};
+                }
+                if (b.containsKey("auto_hmult")) {
+                    double hm = Json.d(Json.s(b.get("auto_hmult")), -1);
+                    if (hm < 1 || hm > 50) return new Object[]{false, "호가 배수는 1~50"};
+                }
+                if (b.containsKey("hoga_hold") && Json.d(Json.s(b.get("hoga_hold")), -1) > 60) return new Object[]{false, "호가 지속 시간은 0~60초"};
                 if (b.containsKey("tp_bear_min")) {
                     int tb = (int) Json.d(Json.s(b.get("tp_bear_min")), -1);
                     if (tb != 0 && !Candles.validScope(tb)) return new Object[]{false, "익절 후 음봉 분봉은 1/3/5/10/15/30/45/60 중 하나"};
@@ -444,6 +467,64 @@ public final class AppCore {
             case "/api/trade/refresh":
                 trader.refreshNow();
                 return new Object[]{true, "잔고 새로고침 요청"};
+            case "/api/story/save": {
+                Object[] r = Story.clean(Json.obj(b.get("story")));
+                if (!(Boolean) r[0]) return r;
+                Map<String, Object> ns = Json.obj(r[2]);
+                String id = Json.s(ns.get("id"));
+                synchronized (cfg.lock) {
+                    Map<String, Object> tr = cfg.sec("trade");
+                    List<Object> l = new ArrayList<>(Json.arr(tr.get("stories")));
+                    boolean found = false;
+                    for (int i = 0; i < l.size(); i++)
+                        if (id.equals(Json.s(Json.obj(l.get(i)).get("id")))) {
+                            l.set(i, ns);
+                            found = true;
+                        }
+                    if (!found) {
+                        if (l.size() >= 10) return new Object[]{false, "스토리는 최대 10개"};
+                        l.add(ns);
+                    }
+                    tr.put("stories", l);
+                    cfg.save();
+                }
+                story.reload();
+                Store.Logx.add("📖 스토리 저장: " + Json.s(ns.get("name")) + (Json.b(ns.get("enabled")) ? " (켜짐)" : " (꺼짐)"));
+                return new Object[]{true, "스토리 저장됨"};
+            }
+            case "/api/story/toggle":
+            case "/api/story/delete": {
+                String id = Json.s(b.get("id"));
+                boolean del = path.endsWith("delete");
+                String nm = "";
+                synchronized (cfg.lock) {
+                    Map<String, Object> tr = cfg.sec("trade");
+                    List<Object> l = new ArrayList<>(Json.arr(tr.get("stories")));
+                    for (int i = 0; i < l.size(); i++) {
+                        Map<String, Object> m = Json.obj(l.get(i));
+                        if (!id.equals(Json.s(m.get("id")))) continue;
+                        nm = Json.s(m.get("name"));
+                        if (del) l.remove(i);
+                        else m.put("enabled", Json.b(b.get("enabled")));
+                        break;
+                    }
+                    tr.put("stories", l);
+                    cfg.save();
+                }
+                story.reload();
+                if (nm.isEmpty()) return new Object[]{false, "스토리를 찾을 수 없습니다"};
+                Store.Logx.add("📖 스토리 " + (del ? "삭제" : Json.b(b.get("enabled")) ? "켜짐" : "꺼짐") + ": " + nm);
+                return new Object[]{true, del ? "스토리 삭제됨" : Json.b(b.get("enabled")) ? "스토리 켜짐" : "스토리 꺼짐"};
+            }
+            case "/api/story/attach":
+                return story.attach(Json.s(b.get("id")), Engine.cleanCode(b.get("code")), Json.s(b.get("name")));
+            case "/api/story/stop":
+                return story.stop(Engine.cleanCode(b.get("code")));
+            case "/api/story/clear_done":
+                return story.clearDone();
+            case "/api/analysis":
+                stocks.ensure(false);
+                return analysis.build((int) Json.d(b.get("tic"), 1));
             case "/api/alert_log/clear":
                 Logx.clearAlerts();
                 return new Object[]{true, "최근 알림을 모두 지웠습니다"};
@@ -609,6 +690,7 @@ public final class AppCore {
         s.put("build_date", BUILD_DATE);
         s.put("alerts", cfg.copy("alerts"));
         s.put("trade", trader.snapshot());
+        s.put("story", story.snapshot());
         s.put("trade_cfg", cfg.copy("trade"));
         s.put("stock_alerts", cfg.copy("stock_alerts"));
         s.put("index_alerts", cfg.copy("index_alerts"));

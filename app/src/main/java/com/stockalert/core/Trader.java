@@ -27,7 +27,7 @@ import java.util.concurrent.LinkedBlockingQueue;
  */
 public final class Trader {
     static final TimeZone KST = TimeZone.getTimeZone("Asia/Seoul");
-    static final String[] POS_KEYS = {"take_profit", "stop_loss", "trail_pct", "tp_price", "sl_price", "bear_min", "bear_cnt", "sl_confirm", "tp_bear_min"};
+    static final String[] POS_KEYS = {"take_profit", "stop_loss", "trail_pct", "tp_price", "sl_price", "bear_min", "bear_cnt", "sl_confirm", "tp_bear_min", "hoga_mult", "hoga_side", "hoga_act"};
 
     static final class Pos {
         String code, name;
@@ -62,6 +62,8 @@ public final class Trader {
     private final Map<String, String> ruleFired = new LinkedHashMap<>();       // 규칙 id → 실행한 날짜
     private final Map<String, Map<String, Object>> plans = new LinkedHashMap<>();   // 종목별 매수 예약
     private final Map<String, Map<String, Object>> tradeRec = new LinkedHashMap<>(); // 오늘 앱이 낸 매매 기록 (리포트용)
+    private final Map<String, Long> hogaSince = new HashMap<>();                    // 호가 조건이 이어진 시작 시각
+    public volatile Story story;                                                     // 스토리(시나리오) 매매
     private final Map<String, Long> candlePolled = new HashMap<>();                 // "code|분" → 마지막 조회한 봉 경계
     private final Map<String, Long> planWarned = new HashMap<>();
     private final Set<String> planBusy = new HashSet<>();
@@ -194,6 +196,8 @@ public final class Trader {
 
     /** 종목별 자동매도 사용 여부 (lock 보유 상태) */
     private boolean autoOn(Pos p) {
+        Story st = story;
+        if (st != null && st.owns(p.code)) return false;           // 스토리가 직접 매도 관리
         Map<String, Object> c = posCfg.get(p.code);
         if (c != null && c.containsKey("auto")) return Json.b(c.get("auto"));
         return owned.contains(p.code) || !b("bot_only");
@@ -220,6 +224,8 @@ public final class Trader {
 
     /** 조건식 편입 신호 → 자동매수 (조건식 자동매수 ON 일 때만) */
     public void onSignal(final String code, final String cond, final double price, final String name) {
+        Story st = story;
+        if (st != null && st.onEntry(code, cond, price, name)) return;
         if (!b("enabled") || !slotBuy(cond)) return;
         final String mode = Json.s(t.get("auto_mode"));
         if (!mode.isEmpty() && !"now".equals(mode)) {
@@ -259,6 +265,54 @@ public final class Trader {
             if (n("max_positions") > 0 && held >= (int) n("max_positions")) return "최대 보유 종목 수(" + (int) n("max_positions") + ") 도달";
         }
         return null;
+    }
+
+    /** 스토리 매수 (스토리가 조건 확인 후 호출) — 매수 가능하면 null, 아니면 사유 */
+    String storyBuyBlock(String code) {
+        String ob = orderBlock();
+        if (ob != null) return ob;
+        checkDay();
+        if (halted) return "자동매수 정지 상태 (" + haltReason + ")";
+        String now = hhmm();
+        if (!ANYTIME && !weekday()) return "주말";
+        if (!ANYTIME && (now.compareTo("09:00") < 0 || now.compareTo("15:20") >= 0)) return "장 시간 아님";
+        double ist = n("index_stop");
+        if (ist > 0 && (ixRate[0] <= -ist || ixRate[1] <= -ist)) return "지수 하락으로 매수 중단";
+        synchronized (lock) {
+            Pos p = pos.get(code);
+            if (p != null && p.qty > 0) return null;          // 이미 보유(재매수·추가매수)는 보유 수 제한 없음
+            int held = 0;
+            for (Pos x : pos.values()) if (x.qty > 0 && owned.contains(x.code)) held++;
+            if (n("max_positions") > 0 && held >= (int) n("max_positions")) return "최대 보유 종목 수(" + (int) n("max_positions") + ") 도달";
+        }
+        return null;
+    }
+
+    void storyBuy(String code, String name, double price, double amount, String reason) {
+        q.offer(() -> placeBuy(code, name, price, amount, 0, true, 0, true, reason, false));
+    }
+
+    /** 스토리용 보유 정보 {수량, 평균가, 현재가} (없으면 null) */
+    double[] posInfo(String code) {
+        synchronized (lock) {
+            Pos p = pos.get(code);
+            if (p == null || p.qty <= 0) return null;
+            return new double[]{p.qty, p.avg, p.last > 0 ? p.last : eng.priceOf(code)};
+        }
+    }
+
+    /** 보유 종목 요약 [{code, name, qty, avg}] */
+    List<Map<String, Object>> positionsBrief() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        synchronized (lock) {
+            for (Pos p : pos.values())
+                if (p.qty > 0) out.add(Json.map("code", p.code, "name", p.name, "qty", (double) p.qty, "avg", p.avg));
+        }
+        return out;
+    }
+
+    double cfgNum(String k) {
+        return n(k);
     }
 
     /** 감시 탭에서 수동 매수 */
@@ -367,6 +421,8 @@ public final class Trader {
 
     public void onTick(String code, double p) {
         String reason = null, notice = null;
+        Story stx = story;
+        if (stx != null) stx.onTick(code, p);
         synchronized (lock) {
             Map<String, Object> tr = tradeRec.get(code);
             if (tr != null && Json.b(tr.get("open")) && p > 0) {
@@ -484,6 +540,7 @@ public final class Trader {
                     tradeRec.put(code, tr);
                 }
                 tr.put("sell_t", hms());
+                tr.put("sell_ms", (double) System.currentTimeMillis());
                 tr.put("sell_reason", reason);
                 tr.put("sell_qty", Json.d(tr.get("sell_qty"), 0) + qty);
                 tr.put("sell_amt", Json.d(tr.get("sell_amt"), 0) + qty * p.last);
@@ -815,9 +872,118 @@ public final class Trader {
         return new Object[]{true, "del".equals(op) ? "규칙 삭제" : ("toggle".equals(op) ? "규칙 켜기/끄기 변경" : "오늘 다시 실행 가능")};
     }
 
+    // ───────── 호가잔량 조건 ─────────
+    /** side 1: 매도잔량이 매수잔량의 X배 이상, 2: 매수잔량이 매도잔량의 X배 이상 */
+    static String hogaText(int side, double mult) {
+        return (side == 2 ? "매수잔량이 매도잔량의 " : "매도잔량이 매수잔량의 ") + Engine.g(mult) + "배 이상";
+    }
+
+    /** 지금 호가가 조건을 만족하는지 (잔량 비율 반환, 만족 안 하면 -1) */
+    double hogaRatio(String code, int side, double mult) {
+        Engine.Hoga h = eng.hogaOf(code);
+        if (h == null || System.currentTimeMillis() - h.at > 15_000 || mult <= 0) return -1;
+        double big = side == 2 ? h.bid : h.ask, small = side == 2 ? h.ask : h.bid;
+        if (big <= 0) return -1;
+        double ratio = small <= 0 ? 999 : big / small;
+        return ratio >= mult ? ratio : -1;
+    }
+
+    /** 조건이 hold 초 이상 이어졌는지 (key 별로 시작 시각 기억) */
+    boolean hogaHeld(String key, String code, int side, double mult) {
+        double r = hogaRatio(code, side, mult);
+        long now = System.currentTimeMillis();
+        synchronized (hogaSince) {
+            if (r < 0) {
+                hogaSince.remove(key);
+                return false;
+            }
+            Long s0 = hogaSince.get(key);
+            if (s0 == null) hogaSince.put(key, s0 = now);
+            return now - s0 >= (long) (Math.max(0, n("hoga_hold")) * 1000);
+        }
+    }
+
+    void hogaReset(String key) {
+        synchronized (hogaSince) {
+            hogaSince.remove(key);
+        }
+    }
+
+    String hogaNow(String code) {
+        Engine.Hoga h = eng.hogaOf(code);
+        if (h == null) return "";
+        return "매도잔량 " + Engine.won(h.ask) + " · 매수잔량 " + Engine.won(h.bid);
+    }
+
+    /** 0D/REST 호가 들어옴 → 보유 종목 호가 매도, 호가 예약 매수, 스토리 */
+    public void onHoga(String code, double ask, double bid) {
+        checkHoga(code);
+    }
+
+    private void checkHoga(String code) {
+        String reason = null;
+        synchronized (lock) {
+            Pos p = pos.get(code);
+            double hm = effv(code, "hoga_mult");
+            if (p != null && p.qty > 0 && p.avg > 0 && hm > 0 && autoOn(p) && !p.sellPending) {
+                int side = (int) effv(code, "hoga_side"), act = (int) effv(code, "hoga_act");
+                if (side != 2) side = 1;
+                double px = p.last > 0 ? p.last : eng.priceOf(code);
+                double pnl = px > 0 ? (px / p.avg - 1) * 100 : 0;
+                boolean actOk = act == 2 ? pnl > 0 : act == 3 ? pnl < 0 : true;
+                if (actOk && hogaHeld("pos|" + code, code, side, hm)) {
+                    double ratio = hogaRatio(code, side, hm);
+                    reason = String.format(Locale.KOREA, "%s 호가 %s (%.1f배) %+.2f%%", act == 2 ? "익절" : act == 3 ? "손절" : "매도",
+                            side == 2 ? "매수잔량 우세" : "매도잔량 우세", ratio, pnl);
+                    hogaReset("pos|" + code);
+                }
+            } else {
+                hogaReset("pos|" + code);
+            }
+        }
+        if (reason != null) sell(code, 0, reason, false);
+        Map<String, Object> pl;
+        synchronized (lock) {
+            pl = plans.get(code);
+        }
+        if (pl != null && "hoga".equals(Json.s(pl.get("type")))) {
+            int side = (int) Json.d(pl.get("hside"), 1);
+            double mult = Json.d(pl.get("hmult"), 0);
+            if (hogaHeld("plan|" + code, code, side, mult)) {
+                double ratio = hogaRatio(code, side, mult);
+                hogaReset("plan|" + code);
+                final String w = String.format(Locale.KOREA, "호가 %s (%.1f배)", side == 2 ? "매수잔량 우세" : "매도잔량 우세", ratio);
+                q.offer(() -> firePlan(code, w, eng.priceOf(code)));
+            }
+        }
+        Story st = story;
+        if (st != null) st.onHoga(code);
+    }
+
+    /** 호가잔량이 필요한 종목 → 실시간 등록 (타이머 2초마다) */
+    private void hogaTick(long now) {
+        if (now / 1000 % 2 != 0) return;
+        Set<String> need = new HashSet<>();
+        synchronized (lock) {
+            for (Pos p : pos.values())
+                if (p.qty > 0 && effv(p.code, "hoga_mult") > 0 && autoOn(p)) need.add(p.code);
+            for (Map<String, Object> pl : plans.values())
+                if ("hoga".equals(Json.s(pl.get("type")))) need.add(Json.s(pl.get("code")));
+        }
+        Story st = story;
+        if (st != null) need.addAll(st.hogaCodes());
+        if (need.size() > 40) {
+            List<String> l = new ArrayList<>(need);
+            need = new HashSet<>(l.subList(0, 40));
+        }
+        final Set<String> fn = need;
+        if (!fn.isEmpty() || now / 1000 % 10 == 0) q.offer(() -> eng.wantHoga(fn));
+        for (String c : fn) checkHoga(c);       // 지속 시간 판정
+    }
+
     // ───────── 매수 예약 (하락 매수 / 시초가 매수 / n분봉 양봉 매수) ─────────
-    static final String[] PLAN_TYPES = {"dip", "open", "bull", "bear", "touch"};
-    static final String[] AUTO_MODES = {"now", "dip", "bull", "bear", "touch"};
+    static final String[] PLAN_TYPES = {"dip", "open", "bull", "bear", "touch", "hoga"};
+    static final String[] AUTO_MODES = {"now", "dip", "bull", "bear", "touch", "hoga"};
 
     /** 다시 시도해도 소용없는 자동매수 차단 사유 */
     private static boolean permanentBlock(String why) {
@@ -840,7 +1006,8 @@ public final class Trader {
             }
         }
         Map<String, Object> in = Json.map("code", code, "name", name, "type", mode, "amount", n("buy_amount"),
-                "basis", "price", "base", price, "pct", n("auto_pct"), "min", n("auto_min"), "cnt", n("auto_cnt"));
+                "basis", "price", "base", price, "pct", n("auto_pct"), "min", n("auto_min"), "cnt", n("auto_cnt"),
+                "hside", n("auto_hside") == 2 ? 2.0 : 1.0, "hmult", n("auto_hmult"));
         Object[] r = buildPlan(in);
         if (!(Boolean) r[0]) {
             Logx.add("자동매수 예약 실패 " + lb + ": " + r[1], "warn");
@@ -894,6 +1061,8 @@ public final class Trader {
                     Engine.won(Json.d(pl.get("base"), 0)), Json.d(pl.get("pct"), 0));
         } else if ("open".equals(ty)) {
             s = "시초가 (09:00 시장가)";
+        } else if ("hoga".equals(ty)) {
+            s = "호가 " + hogaText((int) Json.d(pl.get("hside"), 1), Json.d(pl.get("hmult"), 0));
         } else if ("touch".equals(ty)) {
             s = "시가 " + Engine.won(Json.d(pl.get("open"), 0)) + "원 도달 (" + ("down".equals(Json.s(pl.get("side"))) ? "내려오면" : "올라오면") + ")";
         } else {
@@ -947,6 +1116,13 @@ public final class Trader {
             if (cnt < 1 || cnt > 10) return new Object[]{false, "봉 개수는 1~10"};
             pl.put("min", (double) min);
             pl.put("cnt", (double) cnt);
+        } else if ("hoga".equals(ty)) {
+            int hs = (int) Json.d(in.get("hside"), 1);
+            double hmv = Json.d(Json.s(in.get("hmult")), 0);
+            if (hs != 1 && hs != 2) hs = 1;
+            if (hmv < 1 || hmv > 50) return new Object[]{false, "호가 배수는 1~50 사이로 입력하세요"};
+            pl.put("hside", (double) hs);
+            pl.put("hmult", hmv);
         } else if ("touch".equals(ty)) {
             double op = 0, cur = Json.d(Json.s(in.get("base")).replace(",", ""), 0);
             try {
@@ -1013,9 +1189,9 @@ public final class Trader {
         String ob = orderBlock();
         if (ob != null) return ob;
         checkDay();
-        if (!weekday()) return "주말";
+        if (!ANYTIME && !weekday()) return "주말";
         String now = hhmm();
-        if (now.compareTo("09:00") < 0 || now.compareTo("15:20") >= 0) return "장 시간 아님";
+        if (!ANYTIME && (now.compareTo("09:00") < 0 || now.compareTo("15:20") >= 0)) return "장 시간 아님";
         if (halted) return "자동매수 정지 상태 (" + haltReason + ")";
         return null;
     }
@@ -1152,6 +1328,9 @@ public final class Trader {
 
     private void planTick(long now) {
         slConfirmTick(now);
+        hogaTick(now);
+        Story stx = story;
+        if (stx != null) stx.tick(now);
         List<Map<String, Object>> ps;
         synchronized (lock) {
             ps = new ArrayList<>(plans.values());
@@ -1199,6 +1378,8 @@ public final class Trader {
                 if (p.tpArmedAt > 0 && tb > 0 && Candles.validScope(tb)) need.put(p.code + "|" + tb, new int[]{tb});
             }
         }
+        Story stc = story;
+        if (stc != null) for (String k : stc.candleNeeds()) need.put(k, new int[]{Integer.parseInt(k.substring(k.indexOf('|') + 1))});
         if (!session || need.isEmpty() || !eng.connected) return;
         for (Map.Entry<String, int[]> e : need.entrySet()) {
             int min = e.getValue()[0];
@@ -1227,6 +1408,8 @@ public final class Trader {
         }
         if (bars.isEmpty()) return;
         if (bars.get(0).end < now - min * 60_000L - 120_000L) return;     // 최근 봉이 아님 (거래정지 등)
+        Story stc = story;
+        if (stc != null) stc.onCandle(code, min, bars);
         Map<String, Object> pl;
         Pos p;
         double bm, bc;

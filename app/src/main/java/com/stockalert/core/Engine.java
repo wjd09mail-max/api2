@@ -227,6 +227,87 @@ public final class Engine {
     }
 
     private final Map<String, Det> dets = new LinkedHashMap<>();               // "조건|종목"
+
+    // ───────── 호가잔량 (0D 실시간 · ka10004 보조) ─────────
+    public static final class Hoga {
+        public volatile double ask, bid;    // 매도호가총잔량(121) · 매수호가총잔량(125)
+        public volatile long at;            // 마지막으로 받은 시각
+        public volatile String src = "";
+    }
+
+    private final Map<String, Hoga> hoga = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<String> hogaReg = new java.util.HashSet<>();     // 0D 등록한 종목
+    private volatile boolean loggedReal0D = false;
+    private long hogaPollAt = 0;
+
+    /** 오늘 지수 1분 기록 (분석 페이지용, 키움 지수분봉 조회가 안 될 때 대신 씀) */
+    private final Map<String, java.util.TreeMap<Long, Double>> ixHist = new ConcurrentHashMap<>();
+
+    public java.util.TreeMap<Long, Double> indexHistory(String code) {
+        java.util.TreeMap<Long, Double> m = ixHist.get(code);
+        synchronized (ixHist) {
+            return m == null ? new java.util.TreeMap<>() : new java.util.TreeMap<>(m);
+        }
+    }
+
+    public Hoga hogaOf(String code) {
+        return hoga.get(code);
+    }
+
+    /** 호가잔량이 필요한 종목 목록을 알려줌 → 0D 등록/해지 (타이머에서 주기 호출) */
+    public void wantHoga(Set<String> codes) {
+        List<String> add = new ArrayList<>(), del = new ArrayList<>();
+        synchronized (hogaReg) {
+            for (String c : codes) if (!hogaReg.contains(c)) add.add(c);
+            for (String c : hogaReg) if (!codes.contains(c)) del.add(c);
+            if (!connected) return;
+            hogaReg.addAll(add);
+            hogaReg.removeAll(del);
+        }
+        if (!add.isEmpty()) {
+            send(Json.map("trnm", "REG", "grp_no", "4", "refresh", "1",
+                    "data", Collections.singletonList(Json.map("item", new ArrayList<Object>(add), "type", Collections.singletonList("0D")))));
+            Logx.add("호가잔량 실시간 등록: " + String.join(",", add), "debug");
+        }
+        if (!del.isEmpty()) {
+            send(Json.map("trnm", "REMOVE", "grp_no", "4",
+                    "data", Collections.singletonList(Json.map("item", new ArrayList<Object>(del), "type", Collections.singletonList("0D")))));
+            for (String c : del) hoga.remove(c);
+        }
+        // 실시간이 안 오는 종목은 REST(ka10004)로 보충 (5초마다 최대 3종목)
+        long now = System.currentTimeMillis();
+        if (now - hogaPollAt < 5000) return;
+        hogaPollAt = now;
+        Rest r = rest;
+        if (r == null) return;
+        int n = 0;
+        for (String c : codes) {
+            Hoga h = hoga.get(c);
+            if (h != null && now - h.at < 8000) continue;
+            if (n++ >= 3) break;
+            try {
+                Map<String, Object> js = r.call("ka10004", "/api/dostk/mrkcond", Json.map("stk_cd", c));
+                if (!"0".equals(Json.s(js.get("return_code")).trim())) continue;
+                double a = Math.abs(Json.d(Json.s(js.get("tot_sel_req")).replace("+", "").trim(), -1));
+                double b = Math.abs(Json.d(Json.s(js.get("tot_buy_req")).replace("+", "").trim(), -1));
+                if (a < 0 || b < 0) continue;
+                onHoga(c, a, b, "REST");
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void onHoga(String code, double ask, double bid, String src) {
+        if (code.isEmpty()) return;
+        Hoga h = hoga.get(code);
+        if (h == null) hoga.put(code, h = new Hoga());
+        h.ask = ask;
+        h.bid = bid;
+        h.at = System.currentTimeMillis();
+        h.src = src;
+        Trader tr = trader;
+        if (tr != null) tr.onHoga(code, ask, bid);
+    }
     private final Map<String, List<Det>> detByCode = new HashMap<>();
 
     public List<Det> detections() {
@@ -546,6 +627,9 @@ public final class Engine {
                     lastAuthErr = "";
                     status = "감시 중" + (cfg.bool("kiwoom", "mock") ? " (모의)" : "");
                     Logx.add("키움 실시간 서버 로그인 성공" + (cfg.bool("kiwoom", "mock") ? " – 모의투자 서버" : " – 실전 서버"));
+                    synchronized (hogaReg) {
+                        hogaReg.clear();          // 재접속하면 다시 등록
+                    }
                     afterLogin();
                     break;
                 case "CNSRLST":
@@ -1173,6 +1257,14 @@ public final class Engine {
             else if ("D".equals(io)) removeSource(code, name);
         } else if ("0B".equals(typ)) {
             onTick(cleanCode(item.get("item")), Math.abs(Json.d(v.get("10"), 0)), fixRate(Json.d(v.get("12"), 0)));
+        } else if ("0D".equals(typ)) {
+            if (!loggedReal0D) {
+                loggedReal0D = true;
+                Logx.add("첫 실시간 호가잔량 신호: " + clip(raw, 200), "debug");
+            }
+            Object a = v.get("121"), b = v.get("125");
+            if (a != null && b != null)
+                onHoga(cleanCode(item.get("item")), Math.abs(Json.d(Json.s(a).trim(), 0)), Math.abs(Json.d(Json.s(b).trim(), 0)), "실시간");
         } else if ("0J".equals(typ)) {
             if (!loggedReal0J) {
                 loggedReal0J = true;
@@ -1281,6 +1373,15 @@ public final class Engine {
     }
 
     private void onIndex(String code, double p, double r) {
+        if (p > 0) {
+            long m = System.currentTimeMillis() / 60_000 * 60_000;
+            synchronized (ixHist) {
+                java.util.TreeMap<Long, Double> h = ixHist.get(code);
+                if (h == null) ixHist.put(code, h = new java.util.TreeMap<>());
+                if (!h.isEmpty() && h.firstKey() < m - 20 * 3600_000L) h.clear();
+                h.put(m, p);
+            }
+        }
         Trader tr = trader;
         if (tr != null && p > 0) tr.onIndex(code, p, r);
         List<String> out = new ArrayList<>();
