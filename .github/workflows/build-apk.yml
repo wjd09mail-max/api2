@@ -12,7 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Find project and fix gradle files
         id: proj
@@ -21,9 +21,11 @@ jobs:
           if [ -z "$T" ]; then T=$(find . -path '*/app/src/main/AndroidManifest.xml' -not -path './.git/*' | head -1); fi
           if [ -z "$T" ]; then echo "::error::app 폴더를 찾을 수 없습니다. 앱 소스를 업로드하세요."; exit 1; fi
           D=$(echo "$T" | sed 's#/app/src/main/.*##')
-          echo "프로젝트 위치: $D"
-          echo "== 루트 =="; ls -la "$D"
-          echo "== app =="; ls -la "$D/app"
+          VN=$(grep -o 'VERSION = "[^"]*"' "$D/app/src/main/java/com/stockalert/core/AppCore.java" | head -1 | sed 's/.*"\(.*\)"/\1/')
+          [ -z "$VN" ] && VN="3.0.0"
+          VC=$((100 + ${{ github.run_number }}))
+          echo "프로젝트 위치: $D / 버전 $VN ($VC)"
+          ls -la "$D" "$D/app"
           cat > "$D/build.gradle" <<'EOF'
           buildscript {
               repositories {
@@ -53,21 +55,24 @@ jobs:
           include ':app'
           EOF
           printf 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=false\nandroid.nonTransitiveRClass=true\n' > "$D/gradle.properties"
-          cat > "$D/app/build.gradle" <<'EOF'
+          cat > "$D/app/build.gradle" <<EOF
           apply plugin: 'com.android.application'
 
           android {
               namespace 'com.stockalert'
               compileSdk 35
-
               defaultConfig {
                   applicationId "com.stockalert"
                   minSdk 26
                   targetSdk 35
-                  versionCode 9
-                  versionName "3.1.1"
+                  versionCode $VC
+                  versionName "$VN"
               }
-
+              flavorDimensions "market"
+              productFlavors {
+                  kr { dimension "market" }
+                  us { dimension "market"; applicationIdSuffix ".us" }
+              }
               signingConfigs {
                   fixed {
                       storeFile file('stockalert.keystore')
@@ -77,28 +82,26 @@ jobs:
                       storeType 'pkcs12'
                   }
               }
-
               buildTypes {
                   release {
                       minifyEnabled false
                       signingConfig file('stockalert.keystore').exists() ? signingConfigs.fixed : signingConfigs.debug
                   }
               }
-
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
                   encoding 'UTF-8'
               }
-
               lint {
                   abortOnError false
                   checkReleaseBuilds false
               }
           }
           EOF
-          if [ -f "$D/app/stockalert.keystore" ]; then echo "서명키: 고정키 사용"; else echo "::warning::app/stockalert.keystore 없음 → 임시 서명. 기존 앱을 삭제 후 설치해야 합니다."; fi
+          if [ ! -f "$D/app/stockalert.keystore" ]; then echo "::warning::app/stockalert.keystore 없음 → 임시 서명. 기존 앱을 삭제 후 설치해야 합니다."; fi
           echo "dir=$D" >> "$GITHUB_OUTPUT"
+          echo "vn=$VN" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v5
         with:
@@ -120,18 +123,27 @@ jobs:
         run: gradle assembleRelease --no-daemon
 
       - name: Rename APK
-        run: cp "${{ steps.proj.outputs.dir }}/app/build/outputs/apk/release/app-release.apk" StockAlert-v1.${{ github.run_number }}.apk
+        run: |
+          O="${{ steps.proj.outputs.dir }}/app/build/outputs/apk"
+          ls -R "$O"
+          cp "$O/kr/release/app-kr-release.apk" StockAlert-v${{ steps.proj.outputs.vn }}-${{ github.run_number }}.apk
+          cp "$O/us/release/app-us-release.apk" StockAlertUS-v${{ steps.proj.outputs.vn }}-${{ github.run_number }}.apk
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: StockAlert-apk
-          path: StockAlert-v1.${{ github.run_number }}.apk
+          path: StockAlert*-v*.apk
+
+      - name: Release notes
+        run: |
+          F="${{ steps.proj.outputs.dir }}/RELEASE_NOTES.md"
+          if [ -f "$F" ]; then cp "$F" release_body.md; else echo "Download the .apk file below and install it on your phone." > release_body.md; fi
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.${{ github.run_number }}
-          name: StockAlert v1.${{ github.run_number }}
-          body: Download the .apk file below and install it on your phone.
-          files: StockAlert-v1.${{ github.run_number }}.apk
+          tag_name: v${{ steps.proj.outputs.vn }}-${{ github.run_number }}
+          name: StockAlert v${{ steps.proj.outputs.vn }} (#${{ github.run_number }})
+          body_path: release_body.md
+          files: StockAlert*-v*.apk
