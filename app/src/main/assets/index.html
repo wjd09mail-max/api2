@@ -724,25 +724,35 @@ async function progFetch(){progAt=Date.now();try{const r=await api('/api/program
 setInterval(()=>{if(!document.hidden&&S&&S.running&&Date.now()-progAt>55000)progFetch();},5000);
 const qf=v=>(v>0?'+':v<0?'−':'')+f(Math.abs(v));
 function candleSvg(cs,W,H,opt){opt=opt||{};if(!cs||!cs.length)return '';const n=cs.length,pad=opt.axis?40:1,bw=(W-pad-2)/n;
- let lo=Math.min(...cs.map(c=>c[3])),hi=Math.max(...cs.map(c=>c[2]));if(opt.axis){lo=Math.min(lo,0);hi=Math.max(hi,0);}if(hi-lo<1){hi+=1;lo-=1;}
+ let lo=Math.min(...cs.map(c=>c[3])),hi=Math.max(...cs.map(c=>c[2]));const LN=(opt.lines||[]).filter(l=>l.pts&&l.pts.length);LN.forEach(l=>l.pts.forEach(p=>{lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1]);}));if(opt.axis){lo=Math.min(lo,0);hi=Math.max(hi,0);}if(hi-lo<1){hi+=1;lo-=1;}
  const Y=v=>2+(hi-v)/(hi-lo)*(H-4-(opt.axis?14:0));let g='';
  if(opt.axis){for(const v of [hi,0,lo]){const y=Y(v);g+=`<line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" stroke="${v===0?'#5a6b8f':'#232d43'}"/><text x="${pad-4}" y="${y+4}" fill="#8592ad" font-size="10" text-anchor="end">${v===0?'0':qf(Math.round(v))}</text>`;}
   const tl=[0,Math.floor(n/2),n-1];for(const i of tl){const d=new Date(cs[i][0]+9*3600e3);g+=`<text x="${i===n-1?W-2:pad+bw*(i+.5)}" y="${H-2}" fill="#8592ad" font-size="10" text-anchor="${i===n-1?'end':i===0?'start':'middle'}">${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}</text>`;}}
  
  cs.forEach((c,i)=>{const x=pad+bw*i+bw/2,o=c[1],h=c[2],l=c[3],cl=c[4],up=cl>=o,col=cl>o?'#ff5d5d':cl<o?'#4f9dff':'#8592ad';
   g+=`<line x1="${x}" x2="${x}" y1="${Y(h)}" y2="${Y(l)}" stroke="${col}"/><rect x="${x-Math.max(1,bw*.35)}" y="${Math.min(Y(o),Y(cl))}" width="${Math.max(2,bw*.7)}" height="${Math.max(1,Math.abs(Y(o)-Y(cl)))}" fill="${col}"/>`;});
+ const t0=cs[0][0],XT=t=>Math.max(pad,Math.min(W-1,pad+bw*((t-t0)/60000+.5)));
+ LN.forEach(l=>{const P=l.pts.filter(p=>p[0]>=t0-60000);if(!P.length)return;let d='';P.forEach((p,i)=>{const x=XT(p[0]),y=Y(p[1]);d+=(i?`H${x.toFixed(1)}V${y.toFixed(1)}`:`M${x.toFixed(1)} ${y.toFixed(1)}`);});
+  const lx=XT(cs[cs.length-1][0]);d+=`H${lx.toFixed(1)}`;g+=`<path d="${d}" fill="none" stroke="${l.color}" stroke-width="2" ${l.dash?`stroke-dasharray="${l.dash}"`:''}/>`;
+  P.forEach(p=>g+=`<circle cx="${XT(p[0])}" cy="${Y(p[1])}" r="2.5" fill="${l.color}"/>`);});
  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;}
 function progLine(code){const p=PROG[code];if(!p||p.net==null)return '';
  return `<div class="l3" data-act="progSheet" data-code="${code}"><span>🏭</span><b class="${cls(p.net)}">${qf(p.net)}주</b>${p.d1!=null?`<span>1분 <span class="${cls(p.d1)}">${qf(p.d1)}</span></span>`:''}${p.d5!=null?`<span>5분 <span class="${cls(p.d5)}">${qf(p.d5)}</span></span>`:''}${candleSvg((p.candles||[]).slice(-20),72,22)}</div>`;}
 async function progSheet(code){const nm=(S.watch.find(x=>x.code===code)||{}).name||code;
  openSheet(`<h3>🏭 ${esc(nm)} 프로그램매매</h3><div id="pgBody" class="mu">불러오는 중…</div><div class="row" style="margin-top:10px"><button class="sec" data-act="progSheet" data-code="${code}">↻ 새로고침</button><button class="sec" data-act="close">닫기</button></div>`);
- try{const r=await api('/api/program',{codes:[code],n:90});const p=r.data&&r.data[code];
+ try{const r=await api('/api/program',{codes:[code],n:90,detail:true});const p=r.data&&r.data[code];
   if(!p||p.net==null){$('#pgBody').innerHTML='아직 프로그램매매 자료가 없습니다. 감시 중이면 1분 안에 들어옵니다.';return;}
   const W=Math.min(640,($('#sheet').clientWidth||340)-30);
-  $('#pgBody').innerHTML=`<div style="color:var(--tx)"><div style="font-size:22px;font-weight:800" class="${cls(p.net)}">${qf(p.net)}주 <small class="mu" style="font-size:13px">오늘 누적 순매수</small></div>
-   <div class="kv" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0">매수 <b>${f(p.buy)}주</b> 매도 <b>${f(p.sell)}주</b> 순매수금액 <b class="${cls(p.amt)}">${qf(p.amt)}백만원</b> 1분 <b class="${cls(p.d1)}">${p.d1!=null?qf(p.d1):'-'}</b> 5분 <b class="${cls(p.d5)}">${p.d5!=null?qf(p.d5):'-'}</b></div>
-   ${candleSvg(p.candles,W,200,{axis:true})}
-   <div class="mu">1분 캔들: 누적 순매수 수량의 변화 (빨강 = 그 1분 동안 순매수 증가, 파랑 = 감소) · ${esc(p.time)} 조회</div></div>`;}catch(e){$('#pgBody').textContent='불러오기 실패';}}
+  const iv=p.inv,IP=p.inv_pts||[],IC={ind:'#ffd166',frgn:'#3ddc97',orgn:'#c084fc'};
+  const box=(lab,v,col,sub)=>`<div style="flex:1;min-width:70px;background:#111a2a;border-radius:10px;padding:7px 8px;border-top:3px solid ${col}"><div class="mu" style="font-size:11.5px;white-space:nowrap">${lab}</div><div style="font-weight:800;font-size:15px" class="${cls(v)}">${v==null?'-':qf(v)}</div>${sub?`<div class="mu" style="font-size:11px">${sub}</div>`:''}</div>`;
+  const lines=iv?[{pts:IP.map(x=>[x[0],x[1]]),color:IC.ind},{pts:IP.map(x=>[x[0],x[2]]),color:IC.frgn},{pts:IP.map(x=>[x[0],x[3]]),color:IC.orgn}]:[];
+  $('#pgBody').innerHTML=`<div style="color:var(--tx)">
+   <div class="mu" style="margin-bottom:6px">오늘 누적 순매수 (주)</div>
+   <div style="display:flex;gap:6px;flex-wrap:wrap">${box('🏭 프로그램',p.net,'#ff5d5d',`1분 ${p.d1!=null?qf(p.d1):'-'} · 5분 ${p.d5!=null?qf(p.d5):'-'}`)}${box('👤 개인',iv&&iv.ind,IC.ind)}${box('🌏 외국인',iv&&iv.frgn,IC.frgn)}${box('🏢 기관',iv&&iv.orgn,IC.orgn)}</div>
+   <div class="kv" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0">프로그램 매수 <b>${f(p.buy)}</b> 매도 <b>${f(p.sell)}</b> 순매수금액 <b class="${cls(p.amt)}">${qf(p.amt)}백만원</b></div>
+   ${candleSvg(p.candles,W,230,{axis:true,lines})}
+   <div class="legend" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;margin-top:4px"><span><b style="color:#ff5d5d">▮</b><b style="color:#4f9dff">▮</b> 프로그램 1분 캔들</span><span><b style="color:${IC.ind}">━</b> 개인</span><span><b style="color:${IC.frgn}">━</b> 외국인</span><span><b style="color:${IC.orgn}">━</b> 기관</span></div>
+   <div class="mu" style="margin-top:6px">프로그램은 1분마다(${esc(p.time)}), 개인·외국인·기관은 5분마다 조회${iv?` (${esc(iv.time)})`:''}합니다. 장중 개인·외국인·기관 수치는 거래소 <b>잠정치</b>라 몇 번에 나눠 바뀌어 계단 모양으로 그려집니다.</div></div>`;}catch(e){$('#pgBody').textContent='불러오기 실패';}}
 
 /* ───── ❓ 조건식 분석 ───── */
 async function condQ(name){openSheet(`<h3>❓ ${esc(name)}</h3><div id="cqBody" class="mu">분석 중…</div>`);
@@ -762,8 +772,9 @@ async function condQ(name){openSheet(`<h3>❓ ${esc(name)}</h3><div id="cqBody" 
  catch(e){$('#cqBody').textContent='분석 실패';}}
 
 /* ───── 버전 · 업데이트 내역 ───── */
-const UI_VER='3.9.1';
+const UI_VER='3.9.2';
 const RELEASES=[
+ {v:'3.9.2',d:'2026-12-22',items:['🏭 프로그램매매 상세에 👤개인 · 🌏외국인 · 🏢기관 오늘 누적 순매수 추가','프로그램 1분 캔들 그래프에 개인·외국인·기관 순매수 선을 함께 그림']},
  {v:'3.9.1',d:'2026-12-22',items:['⭐ 관심종목에도 🏭 프로그램매매 현황 (누적 순매수 · 1분 · 5분 · 1분 캔들, 누르면 큰 차트)','빌드 도구(checkout · upload-artifact) 새 버전으로 — Node.js 20 경고 줄임']},
  {v:'3.9.0',d:'2026-12-22',items:['🏭 조건검색 종목의 프로그램매매 현황: 누적 순매수 수량 + 1분 캔들 (1분마다 갱신, 누르면 큰 차트)','매도조건에 프로그램 순매수/순매도 추가 (매매 탭 기본값 · 종목별 ⚙ · 스토리 조건)','❓ 조건식 분석: 조건식 탭 🔍 옆 ❓ — 최근 20일 성적 · 검출 시각 분포 · 자주 잡힌 종목 · 수식 메모','📅 조건검색 검출 기록을 날짜별로 저장, 최근 20일 분석 엑셀 (당일 종가 · 다음날 시가/종가 · 3일/5일 후 수익률)']},
  {v:'3.8.0',d:'2026-12-07',items:['📊 호가잔량 매매: 매도·매수 총잔량 중 한쪽이 X배 많으면 매수 / 매도 / 익절(수익일 때만) / 손절(손실일 때만)','📖 스토리 매매: 편입 → 매수 조건 → 매도 조건 → N% 아래 재매수 → 매도·익절 … 단계를 이어 붙여 자동 진행','📈 매수 종목 vs 지수 분석 페이지: 매수 시점을 0으로 맞춰 종목과 코스피·코스닥 지수를 겹쳐 보기','자동매수 방식·매수 예약에 호가잔량 X배 추가']},

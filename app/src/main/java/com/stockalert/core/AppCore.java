@@ -25,7 +25,7 @@ import java.util.Map;
 
 /** 앱 본체: 설정 + 카카오 + 엔진 + 내장 웹서버(127.0.0.1) */
 public final class AppCore {
-    public static final String VERSION = "3.9.1";
+    public static final String VERSION = "3.9.2";
     public static final String BUILD_DATE = "2026-12-22";
     public final Store cfg;
     public final Kakao kakao;
@@ -542,8 +542,10 @@ public final class AppCore {
                     all.addAll(engine.detectedCodes());
                     codes = new ArrayList<Object>(all);
                 }
+                boolean detail = Json.b(b.get("detail"));
                 for (Object o : codes) {
                     String c = Engine.cleanCode(o);
+                    if (detail && engine.connected) program.refreshNow(c);
                     Map<String, Object> v = program.view(c, n);
                     if (v != null) out.put(c, v);
                 }

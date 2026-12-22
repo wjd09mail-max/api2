@@ -23,11 +23,15 @@ public final class Program {
         volatile long at;                                       // 마지막 조회 성공 시각
         volatile String day = "";
         volatile int fails;
+        final TreeMap<Long, double[]> inv = new TreeMap<>();   // 시각 → {개인, 외국인, 기관} 오늘 누적 순매수(주)
+        volatile long invAt;
     }
 
     private final Engine eng;
     private final Map<String, Series> data = new ConcurrentHashMap<>();
     private final Map<String, Long> polled = new ConcurrentHashMap<>();
+    private final Map<String, Long> invPolled = new ConcurrentHashMap<>();
+    private static final long INV_MS = System.getenv("STOCK_ALERT_INV_SEC") != null ? Long.parseLong(System.getenv("STOCK_ALERT_INV_SEC")) * 1000 : 300_000;   // 시험용으로만 바꿈
     public volatile Trader trader;
     public volatile Story story;
     private volatile boolean logged = false;
@@ -70,6 +74,15 @@ public final class Program {
                     polled.put(code, now);
                     fetch(code);
                 }
+                // 투자자별(개인·외국인·기관) 순매수: 5분마다, 4초에 최대 2종목
+                int m = 0;
+                for (String code : targets()) {
+                    Long last = invPolled.get(code);
+                    if (last != null && now - last < INV_MS) continue;
+                    if (m++ >= 2) break;
+                    invPolled.put(code, now);
+                    fetchInv(code);
+                }
             } catch (InterruptedException e) {
                 return;
             } catch (Exception ignored) {
@@ -94,12 +107,7 @@ public final class Program {
         Engine.Rest rest = eng.rest();
         if (rest == null) return;
         String day = Trader.today();
-        Series se = data.get(code);
-        if (se == null || !day.equals(se.day)) {
-            se = new Series();
-            se.day = day;
-            data.put(code, se);
-        }
+        Series se = series(code);
         try {
             Map<String, Object> r = rest.callAll("ka90008", "/api/dostk/mrkcond",
                     Json.map("amt_qty_tp", "1", "stk_cd", code, "date", day), "stk_tm_prm_trde_trnsn", se.pts.isEmpty() ? 4 : 1);
@@ -138,6 +146,74 @@ public final class Program {
         if (st != null) st.onProgram(code);
     }
 
+    private Series series(String code) {
+        String day = Trader.today();
+        Series se = data.get(code);
+        if (se == null || !day.equals(se.day)) {
+            se = new Series();
+            se.day = day;
+            data.put(code, se);
+        }
+        return se;
+    }
+
+    /**
+     * 투자자별 오늘 누적 순매수 (ka10059 종목별투자자기관별요청 POST /api/dostk/stkinfo)
+     * body {dt, stk_cd, amt_qty_tp:"2"(수량), trde_tp:"0"(순매수), unit_tp:"1"(1주)} → stk_invsr_orgn[] {dt, ind_invsr, frgnr_invsr, orgn}
+     * 장중 값은 거래소 잠정치라 몇 번에 나눠 바뀝니다.
+     */
+    public void fetchInv(String code) {
+        Engine.Rest rest = eng.rest();
+        if (rest == null) return;
+        String day = Trader.today();
+        Series se = series(code);
+        try {
+            Map<String, Object> r = rest.call("ka10059", "/api/dostk/stkinfo",
+                    Json.map("dt", day, "stk_cd", code, "amt_qty_tp", "2", "trde_tp", "0", "unit_tp", "1"));
+            if (!"0".equals(Json.s(r.get("return_code")).trim())) return;
+            List<Object> rows = Json.arr(r.get("stk_invsr_orgn"));
+            if (!loggedInv && !rows.isEmpty()) {
+                loggedInv = true;
+                Logx.add("첫 투자자별 순매수 응답: " + Engine.clip(Json.stringify(rows.get(0)), 220), "debug");
+            }
+            for (Object o : rows) {
+                Map<String, Object> m = Json.obj(o);
+                String dt = Json.s(m.get("dt")).trim();
+                if (!dt.isEmpty() && !day.equals(dt)) continue;          // 오늘 행만
+                double ind = num(m.get("ind_invsr")), fr = num(m.get("frgnr_invsr")), org = num(m.get("orgn"));
+                if (Double.isNaN(ind) && Double.isNaN(fr) && Double.isNaN(org)) continue;
+                long t = System.currentTimeMillis();
+                synchronized (se) {
+                    se.inv.put(t / 60_000 * 60_000, new double[]{nz0(ind), nz0(fr), nz0(org)});
+                }
+                se.invAt = t;
+                break;
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private volatile boolean loggedInv = false;
+
+    private static double nz0(double v) {
+        return Double.isNaN(v) ? 0 : v;
+    }
+
+    /** 상세 화면을 열 때: 1분 넘게 지났으면 지금 다시 받기 */
+    public void refreshNow(String code) {
+        Series se = data.get(code);
+        long now = System.currentTimeMillis();
+        if (se == null || now - se.at > 60_000) {
+            polled.put(code, now);
+            fetch(code);
+        }
+        se = data.get(code);
+        if (se == null || now - se.invAt > 60_000) {
+            invPolled.put(code, now);
+            fetchInv(code);
+        }
+    }
+
     /** 지금 누적 순매수 − N분 전 누적 순매수 (N=0 이면 지금 누적값). 자료 없거나 3분 넘게 묵었으면 NaN */
     public double delta(String code, int minutes) {
         Series se = data.get(code);
@@ -159,7 +235,7 @@ public final class Program {
         List<Object> cs = new ArrayList<>();
         double net, buy, sell, amt;
         synchronized (se) {
-            if (se.pts.isEmpty()) return Json.map("net", null, "at", (double) se.at, "candles", cs);
+            if (se.pts.isEmpty()) return Json.map("net", null, "at", (double) se.at, "candles", cs, "inv", null, "inv_pts", new ArrayList<Object>());
             double[] last = se.pts.lastEntry().getValue();
             net = last[0];
             buy = last[1];
@@ -201,8 +277,22 @@ public final class Program {
                 cs.add(row);
             }
         }
+        List<Object> ip = new ArrayList<>();
+        Object invNow = null;
+        synchronized (se) {
+            for (Map.Entry<Long, double[]> e : se.inv.entrySet()) {
+                List<Object> row = new ArrayList<>(4);
+                row.add((double) e.getKey());
+                for (double x : e.getValue()) row.add(x);
+                ip.add(row);
+            }
+            if (!se.inv.isEmpty()) {
+                double[] v = se.inv.lastEntry().getValue();
+                invNow = Json.map("ind", v[0], "frgn", v[1], "orgn", v[2], "time", Reports.hms(se.invAt));
+            }
+        }
         return Json.map("net", net, "d1", nz(delta(code, 1)), "d5", nz(delta(code, 5)), "buy", buy, "sell", sell, "amt", amt,
-                "at", (double) se.at, "time", Reports.hms(se.at), "candles", cs);
+                "at", (double) se.at, "time", Reports.hms(se.at), "candles", cs, "inv", invNow, "inv_pts", ip);
     }
 
     private static Object nz(double v) {
