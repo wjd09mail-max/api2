@@ -29,7 +29,7 @@ public final class Store {
                 Logx.add("설정 파일 읽기 실패, 기본값 사용: " + e.getMessage(), "error");
             }
         }
-        data = merge(defaults(), loaded);
+        data = merge(defaultsFor(), loaded);
         List<Object> slots = Json.arr(data.get("slots"));
         List<Object> fixed = new ArrayList<>();
         for (int i = 0; i < SLOT_COUNT; i++) {
@@ -58,7 +58,11 @@ public final class Store {
                 // 종목별 개별 알림 설정 {종목코드: {mute, day_step, entry_step, surge_pct, surge_min, price_up, price_dn}}
                 "stock_alerts", new java.util.LinkedHashMap<String, Object>(),
                 // 지수별 알림 설정 (기본 켜짐)
-                "index_alerts", Json.map(
+                "index_alerts", Mkt.US ? Json.map(
+                        "SPY", Json.map("enabled", true, "step", 1.0, "surge_pct", 0.5, "surge_min", 5.0, "price_up", 0.0, "price_dn", 0.0),
+                        "QQQ", Json.map("enabled", true, "step", 1.0, "surge_pct", 0.7, "surge_min", 5.0, "price_up", 0.0, "price_dn", 0.0),
+                        "DIA", Json.map("enabled", false, "step", 1.0, "surge_pct", 0.5, "surge_min", 5.0, "price_up", 0.0, "price_dn", 0.0))
+                        : Json.map(
                         "001", Json.map("enabled", true, "step", 1.0, "surge_pct", 0.5, "surge_min", 5.0, "price_up", 0.0, "price_dn", 0.0),
                         "101", Json.map("enabled", true, "step", 1.0, "surge_pct", 0.7, "surge_min", 5.0, "price_up", 0.0, "price_dn", 0.0)),
                 // 자동매매 (기본 꺼짐, 실전 주문은 별도 허용 필요)
@@ -69,6 +73,24 @@ public final class Store {
                         "index_stop", 1.5, "index_sell", 3.0, "bot_only", true, "bear_min", 0.0, "bear_cnt", 1.0, "sl_confirm", 0.0, "tp_bear_min", 0.0, "hoga_mult", 0.0, "hoga_side", 1.0, "hoga_act", 1.0, "hoga_hold", 3.0, "prog_on", 0.0, "prog_dir", 2.0, "prog_min", 5.0, "prog_qty", 10000.0, "prog_act", 1.0, "auto_hside", 1.0, "auto_hmult", 3.0, "stories", new java.util.ArrayList<Object>(), "auto_mode", "now", "auto_pct", 2.0, "auto_min", 3.0, "auto_cnt", 1.0, "auto_wait", 0.0,
                         "index_rules", new ArrayList<Object>()),
                 "ui", Json.map("port", 8080.0, "password", ""));
+    }
+
+    /** 시장별 기본값 (미국: 달러 금액 · 뉴욕시간) */
+    public static Map<String, Object> defaultsFor() {
+        Map<String, Object> d = defaults();
+        if (!Mkt.US) return d;
+        Map<String, Object> t = Json.obj(d.get("trade"));
+        t.put("buy_amount", 500.0);
+        t.put("max_loss", 300.0);
+        t.put("buy_start", "20:05");
+        t.put("buy_end", "15:45");
+        t.put("close_time", "15:50");
+        t.put("us_day", true);
+        t.put("us_slip", 0.5);
+        t.put("us_cancel_sec", 60.0);
+        t.put("prog_on", 0.0);
+        Json.obj(d.get("ui")).put("port", 8081.0);
+        return d;
     }
 
     @SuppressWarnings("unchecked")

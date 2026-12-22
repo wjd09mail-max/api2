@@ -306,7 +306,7 @@ public final class Story {
             i.high = i.low = pi[2];
         }
         i.status = "1단계 대기";
-        addLog(i, why + (p > 0 ? " · " + Engine.won(p) + "원" : ""));
+        addLog(i, why + (p > 0 ? " · " + Mkt.money(p) : ""));
         synchronized (lock) {
             inst.put(code, i);
         }
@@ -364,7 +364,7 @@ public final class Story {
                 Map<String, Object> c = cs.get(k);
                 String t = Json.s(c.get("t"));
                 if (!("bull".equals(t) || "bear".equals(t)) || (int) Json.d(c.get("min"), 0) != min) continue;
-                int got = Candles.streak(bars, "bull".equals(t), Math.max(i.stepAt, Candles.todayAt(9, 0)));
+                int got = Candles.streak(bars, "bull".equals(t), Math.max(i.stepAt, Mkt.dayStartMs()));
                 i.candleOk.put(k, got >= (int) Json.d(c.get("cnt"), 1));
             }
         }
@@ -489,7 +489,7 @@ public final class Story {
             case "hoga":
                 return tr.hogaHeld("story|" + i.code + "|" + idx, i.code, (int) Json.d(c.get("side"), 1), Json.d(c.get("mult"), 0));
             case "time":
-                return Trader.hhmm().compareTo(Json.s(c.get("at"))) >= 0;
+                return Mkt.after(Json.s(c.get("at")));
             case "prog": {
                 Program pg = tr.program;
                 return pg != null && pg.check(i.code, (int) Json.d(c.get("dir"), 2), (int) Json.d(c.get("min"), 5), Json.d(c.get("qty"), 1)) != null;
@@ -593,7 +593,7 @@ public final class Story {
                 i.high = i.low = p;
                 i.buyAt = System.currentTimeMillis();
                 i.buys++;
-                addLog(i, (i.step + 1) + "단계 매수 " + Engine.won(p) + "원 · " + fire);
+                addLog(i, (i.step + 1) + "단계 매수 " + Mkt.money(p) + " · " + fire);
                 advance(i);
             }
         } else {
@@ -610,7 +610,7 @@ public final class Story {
                 }
                 i.sellPx = p;
                 i.sells++;
-                addLog(i, (i.step + 1) + "단계 매도 " + Engine.won(p) + "원 " + String.format(Locale.KOREA, "%+.2f%%", pnl) + " · " + fire);
+                addLog(i, (i.step + 1) + "단계 매도 " + Mkt.money(p) + " " + String.format(Locale.KOREA, "%+.2f%%", pnl) + " · " + fire);
                 advance(i);
             }
         }

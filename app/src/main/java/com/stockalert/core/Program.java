@@ -63,6 +63,7 @@ public final class Program {
             try {
                 Thread.sleep(4000);
                 if (!eng.running || !eng.connected) continue;
+                if (Mkt.US) continue;            // 프로그램매매 정보는 국내 전용
                 String hm = Trader.hhmm();
                 if (hm.compareTo("08:59") < 0 || hm.compareTo("15:40") > 0) continue;
                 long now = System.currentTimeMillis();

@@ -105,8 +105,9 @@ public final class History {
                 if (first > 0) {
                     java.util.Calendar c = java.util.Calendar.getInstance(Trader.KST);
                     c.setTimeInMillis(first);
-                    int mi = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE) - 540;
-                    slots[Math.max(0, Math.min(13, mi / 30))]++;
+                    int mi = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE);
+                    if (Mkt.US) slots[Math.max(0, Math.min(11, ((mi - 1200 + 1440) % 1440) / 120))]++;   // 20:00 ET 부터 2시간 단위
+                    else slots[Math.max(0, Math.min(13, (mi - 540) / 30))]++;
                 }
                 String code = Json.s(d.get("code"));
                 int[] fq = freq.get(code);
@@ -133,10 +134,10 @@ public final class History {
                     "r0", d.r0, "after", nan(ret(cur, d.p0)), "max", nan(ret(d.hi, d.p0)), "min", nan(ret(d.lo, d.p0))));
         }
         List<Object> sl = new ArrayList<>();
-        for (int v : slots) sl.add((double) v);
+        for (int i = 0; i < (Mkt.US ? 12 : slots.length); i++) sl.add((double) slots[i]);
         Map<String, Object> memo = cfg.copy("memo");
         return new Object[]{true, "", Json.map("cond", cond, "days", days, "total", (double) total, "avg_close", tClose.avg(),
-                "up", tClose.upRate(), "avg_max", tMax.avg(), "slots", sl, "top", tops, "today", today,
+                "up", tClose.upRate(), "avg_max", tMax.avg(), "slots", sl, "slot_start", Mkt.US ? 1200.0 : 540.0, "slot_min", Mkt.US ? 120.0 : 30.0, "top", tops, "today", today,
                 "memo", Json.s(memo.get(cond)), "hist_days", (double) h.size())};
     }
 
@@ -149,10 +150,12 @@ public final class History {
     private TreeMap<String, double[]> daily(Engine.Rest rest, String code) {
         TreeMap<String, double[]> m = new TreeMap<>();
         try {
-            Map<String, Object> r = rest.call("ka10081", "/api/dostk/chart",
+            Map<String, Object> r = Mkt.US ? rest.call("usa06012", "/api/us/chart",
+                    Json.map("stex_tp", Mkt.ex(code), "stk_cd", code, "strt_dt", "", "upd_stkpc_tp", "1", "exrt_appl_tp", "0"))
+                    : rest.call("ka10081", "/api/dostk/chart",
                     Json.map("stk_cd", code, "base_dt", Trader.today(), "upd_stkpc_tp", "1"));
             if (!"0".equals(Json.s(r.get("return_code")).trim())) return m;
-            for (Object o : Json.arr(r.get("stk_dt_pole_chart_qry"))) {
+            for (Object o : Json.arr(r.get(Mkt.US ? "result_list" : "stk_dt_pole_chart_qry"))) {
                 Map<String, Object> x = Json.obj(o);
                 String dt = Json.s(x.get("dt")).trim();
                 double c = Math.abs(Account.r(x.get("cur_prc")));

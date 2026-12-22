@@ -10,8 +10,15 @@ android {
         applicationId "com.stockalert"
         minSdk 26
         targetSdk 35
-        versionCode 20
-        versionName "3.9.2"
+        versionCode 21
+        versionName "4.0.0"
+    }
+
+    // 국내(kr) / 미국(us) 두 앱을 함께 만듦 — 미국 앱은 com.stockalert.us 로 따로 설치됨
+    flavorDimensions "market"
+    productFlavors {
+        kr { dimension "market" }
+        us { dimension "market"; applicationIdSuffix ".us" }
     }
 
     // 고정 서명키: 새 버전을 기존 앱 위에 그대로 업데이트 설치할 수 있게 함

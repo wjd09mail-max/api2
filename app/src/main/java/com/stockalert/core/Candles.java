@@ -38,9 +38,16 @@ final class Candles {
     }
 
     static long parse(String t) {
+        return parse(t, Trader.KST);
+    }
+
+    /** 미국 분봉 시각이 한국시간으로 오는 경우 대비 (뉴욕시간으로 읽었을 때 미래면 한국시간) */
+    static volatile java.util.TimeZone US_BAR_TZ = null;
+
+    static long parse(String t, java.util.TimeZone z) {
         try {
             SimpleDateFormat f = new SimpleDateFormat("yyyyMMddHHmmss", Locale.KOREA);
-            f.setTimeZone(Trader.KST);
+            f.setTimeZone(z);
             return f.parse(t).getTime();
         } catch (Exception e) {
             return 0;
@@ -58,23 +65,39 @@ final class Candles {
 
     /** 완성된 봉 (최신순) */
     static List<Bar> completed(Engine.Rest rest, String code, int min, long now) throws Exception {
-        Map<String, Object> r = rest.call("ka10080", "/api/dostk/chart",
+        Map<String, Object> r = Mkt.US ? usMin(rest, code, min) : rest.call("ka10080", "/api/dostk/chart",
                 Json.map("stk_cd", code, "tic_scope", String.valueOf(min), "upd_stkpc_tp", "1"));
         if (!"0".equals(Json.s(r.get("return_code")).trim())) {
             String m = Json.s(r.get("return_msg"));
             throw new Exception(m.isEmpty() ? "분봉 응답 없음" : m);
         }
-        return completed(Json.arr(r.get("stk_min_pole_chart_qry")), min, now);
+        return completed(Json.arr(r.get(Mkt.US ? "result_list" : "stk_min_pole_chart_qry")), min, now);
+    }
+
+    /** 미국 분봉 usa06011 (응답 list 키를 국내와 같게 맞춤) */
+    static Map<String, Object> usMin(Engine.Rest rest, String code, int min) throws Exception {
+        Map<String, Object> r = rest.call("usa06011", "/api/us/chart", Json.map("stex_tp", Mkt.ex(code), "stk_cd", code,
+                "strt_dt", "", "tic_scope", String.valueOf(min), "upd_stkpc_tp", "1", "exrt_appl_tp", "0"));
+        List<Object> l = Json.arr(r.get("result_list"));
+        if (US_BAR_TZ == null && !l.isEmpty()) {
+            long mx = 0;
+            for (Object o : l) mx = Math.max(mx, parse(Json.s(Json.obj(o).get("cntr_tm")).trim(), Mkt.ET));
+            if (mx > 0) {
+                US_BAR_TZ = mx > System.currentTimeMillis() + 2 * 3600_000L ? Mkt.KST : Mkt.ET;
+                Store.Logx.add("미국 분봉 시각 기준: " + (US_BAR_TZ == Mkt.KST ? "한국시간" : "뉴욕시간"), "debug");
+            }
+        }
+        return r;
     }
 
     static List<Bar> completed(List<Object> raw, int min, long now) {
         List<long[]> times = new ArrayList<>();
         List<double[]> px = new ArrayList<>();
-        long open = todayAt(9, 0), step = min * 60_000L;
+        long open = Mkt.US ? todayAt(9, 30) : todayAt(9, 0), step = min * 60_000L;
         long first = Long.MAX_VALUE;
         for (Object o : raw) {
             Map<String, Object> m = Json.obj(o);
-            long t = parse(Json.s(m.get("cntr_tm")).trim());
+            long t = Mkt.US ? parse(Json.s(m.get("cntr_tm")).trim(), US_BAR_TZ == null ? Mkt.ET : US_BAR_TZ) : parse(Json.s(m.get("cntr_tm")).trim());
             double c = Math.abs(Account.r(m.get("cur_prc"))), op = Math.abs(Account.r(m.get("open_pric")));
             if (t <= 0 || c <= 0 || op <= 0) continue;
             times.add(new long[]{t});

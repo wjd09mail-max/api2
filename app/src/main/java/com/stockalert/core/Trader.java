@@ -26,7 +26,7 @@ import java.util.concurrent.LinkedBlockingQueue;
  * 주문: POST /api/dostk/ordr (kt10000 매수 / kt10001 매도), 잔고: POST /api/dostk/acnt (kt00018)
  */
 public final class Trader {
-    static final TimeZone KST = TimeZone.getTimeZone("Asia/Seoul");
+    static final TimeZone KST = Mkt.tz();     // 시장 시간대 (국내 KST / 미국 뉴욕 ET)
     static final String[] POS_KEYS = {"take_profit", "stop_loss", "trail_pct", "tp_price", "sl_price", "bear_min", "bear_cnt", "sl_confirm", "tp_bear_min", "hoga_mult", "hoga_side", "hoga_act", "prog_on", "prog_dir", "prog_min", "prog_qty", "prog_act"};
 
     static final class Pos {
@@ -56,8 +56,8 @@ public final class Trader {
     private double realized = 0;
     private boolean halted = false, closedToday = false, liquidated = false;
     private String haltReason = "", day = "";
-    private final double[] ixRate = new double[2];
-    private final double[] ixPrice = new double[2];
+    private final double[] ixRate = new double[Mkt.indexes().length];
+    private final double[] ixPrice = new double[Mkt.indexes().length];
     private final java.util.ArrayDeque<double[]>[] ixHist = newHist();
     private final Map<String, String> ruleFired = new LinkedHashMap<>();       // 규칙 id → 실행한 날짜
     private final Map<String, Map<String, Object>> plans = new LinkedHashMap<>();   // 종목별 매수 예약
@@ -71,7 +71,9 @@ public final class Trader {
 
     @SuppressWarnings("unchecked")
     private static java.util.ArrayDeque<double[]>[] newHist() {
-        return new java.util.ArrayDeque[]{new java.util.ArrayDeque<double[]>(), new java.util.ArrayDeque<double[]>()};
+        java.util.ArrayDeque[] a = new java.util.ArrayDeque[Mkt.indexes().length];
+        for (int i = 0; i < a.length; i++) a[i] = new java.util.ArrayDeque<double[]>();
+        return a;
     }
     private volatile long lastBalance = 0, balanceDue = 0;
     private volatile String balanceErr = "";
@@ -124,20 +126,49 @@ public final class Trader {
     }
 
     static String today() {
-        return fmt("yyyyMMdd");
+        return Mkt.day();
     }
 
     static String hhmm() {
-        return fmt("HH:mm");
+        return Mkt.hhmm();
     }
 
     static String hms() {
-        return fmt("HH:mm:ss");
+        return Mkt.hms();
     }
 
     static boolean weekday() {
-        int d = Calendar.getInstance(KST).get(Calendar.DAY_OF_WEEK);
-        return d != Calendar.SATURDAY && d != Calendar.SUNDAY;
+        return Mkt.weekday();
+    }
+
+    /** 미국: 주간거래에도 매매 (기본 켬) */
+    private boolean usDay() {
+        Object o = t.get("us_day");
+        return o == null || Json.b(o);
+    }
+
+    /** 주문 낼 수 있는 장 시간인가 (국내 09:00~15:20 / 미국 정규장 + 주간거래) */
+    private boolean inSession() {
+        if (ANYTIME) return true;
+        if (!weekday()) return false;
+        if (!Mkt.US) return Mkt.between("09:00", "15:20");
+        return Mkt.tradable(usDay());
+    }
+
+    private String sessionBlock() {
+        if (inSession()) return null;
+        if (!weekday()) return "주말";
+        if (Mkt.US) {
+            String ss = Mkt.session();
+            return "장 시간 아님 (" + Mkt.sessionName(ss) + ("day".equals(ss) ? " – 주간거래 매매 꺼짐" : "") + ")";
+        }
+        return "장 시간 아님";
+    }
+
+    /** 미국 주문가: 현재가 ± 슬리피지 (지정가로 즉시 체결되게) */
+    private double usSlip() {
+        Object o = t.get("us_slip");
+        return o == null ? 0.5 : Math.max(0, Math.min(5, Json.d(o, 0.5)));
     }
 
     private boolean mock() {
@@ -250,12 +281,15 @@ public final class Trader {
         checkDay();
         if (halted) return "자동매수 정지 상태 (" + haltReason + ")";
         if (!weekday()) return "주말";
-        String now = hhmm(), st = Json.s(t.get("buy_start")), en = Json.s(t.get("buy_end"));
-        if (!st.isEmpty() && now.compareTo(st) < 0) return "매수 시작 전 (" + st + ")";
-        if (!en.isEmpty() && now.compareTo(en) > 0) return "매수 마감 후 (" + en + ")";
-        double ist = n("index_stop");
-        if (ist > 0 && (ixRate[0] <= -ist || ixRate[1] <= -ist))
-            return String.format(Locale.KOREA, "지수 하락으로 매수 중단 (코스피 %+.2f%%, 코스닥 %+.2f%%)", ixRate[0], ixRate[1]);
+        String st = Json.s(t.get("buy_start")), en = Json.s(t.get("buy_end"));
+        if (!ANYTIME && !st.isEmpty() && Mkt.nowSm() < Mkt.sm(st)) return "매수 시작 전 (" + st + ")";
+        if (!ANYTIME && !en.isEmpty() && Mkt.nowSm() > Mkt.sm(en)) return "매수 마감 후 (" + en + ")";
+        if (Mkt.US) {
+            String sb = sessionBlock();
+            if (sb != null) return sb;
+        }
+        String ixd = ixDown(n("index_stop"));
+        if (ixd != null) return "지수 하락으로 매수 중단 (" + ixd + ")";
         synchronized (lock) {
             if (boughtToday.contains(code)) return "오늘 이미 매수한 종목";
             Pos p = pos.get(code);
@@ -274,11 +308,9 @@ public final class Trader {
         if (ob != null) return ob;
         checkDay();
         if (halted) return "자동매수 정지 상태 (" + haltReason + ")";
-        String now = hhmm();
-        if (!ANYTIME && !weekday()) return "주말";
-        if (!ANYTIME && (now.compareTo("09:00") < 0 || now.compareTo("15:20") >= 0)) return "장 시간 아님";
-        double ist = n("index_stop");
-        if (ist > 0 && (ixRate[0] <= -ist || ixRate[1] <= -ist)) return "지수 하락으로 매수 중단";
+        String sb = sessionBlock();
+        if (sb != null) return sb;
+        if (ixDown(n("index_stop")) != null) return "지수 하락으로 매수 중단";
         synchronized (lock) {
             Pos p = pos.get(code);
             if (p != null && p.qty > 0) return null;          // 이미 보유(재매수·추가매수)는 보유 수 제한 없음
@@ -338,19 +370,31 @@ public final class Trader {
                 double cached = eng.priceOf(code);
                 ref = cached > 0 ? cached : (Double) rest.stockInfo(code)[1];
             }
+            double usLim = 0;
+            if (Mkt.US) {        // 미국: 지정가만 (시장가 요청 = 현재가 + 슬리피지 지정가)
+                usLim = market ? Mkt.roundPx(ref * (1 + usSlip() / 100), true) : Mkt.roundPx(limitPrice, false);
+                if (qty <= 0) qty = usLim > 0 ? (int) Math.floor(amount / usLim) : 0;
+            }
             if (qty <= 0) qty = ref > 0 ? (int) Math.floor(amount / ref) : 0;
             if (qty < 1) {
-                String m = "금액 " + Engine.won(amount) + "원으로 1주도 살 수 없음 (현재가 " + Engine.won(ref) + ")";
+                String m = "금액 " + Mkt.money(amount) + "으로 1주도 살 수 없음 (현재가 " + Engine.won(ref) + ")";
                 Logx.add("매수 건너뜀 " + lb + ": " + m, "warn");
                 if (!auto) kakao.push("❌ 매수 불가\n" + lb + "\n" + m);
                 return;
             }
-            Map<String, Object> body = Json.map("dmst_stex_tp", "KRX", "stk_cd", code, "ord_qty", String.valueOf(qty),
-                    "ord_uv", market ? "" : String.valueOf((long) limitPrice), "trde_tp", market ? "3" : "0");
-            Map<String, Object> r = rest.call("kt10000", "/api/dostk/ordr", body);
+            Map<String, Object> r;
+            if (Mkt.US) {
+                r = rest.call("ust20000", "/api/us/ordr", Json.map("stex_tp", Mkt.ex(code), "stk_cd", code,
+                        "ord_qty", String.valueOf(qty), "ord_uv", Mkt.pxStr(usLim), "trde_tp", "00"));
+            } else {
+                Map<String, Object> body = Json.map("dmst_stex_tp", "KRX", "stk_cd", code, "ord_qty", String.valueOf(qty),
+                        "ord_uv", market ? "" : String.valueOf((long) limitPrice), "trde_tp", market ? "3" : "0");
+                r = rest.call("kt10000", "/api/dostk/ordr", body);
+            }
             boolean ok = "0".equals(Json.s(r.get("return_code")));
             String msg = Json.s(r.get("return_msg"));
             record("매수", code, name, qty, ref, ok, ok ? "주문번호 " + Json.s(r.get("ord_no")) : msg, reason);
+            if (ok && Mkt.US) usTrack(Json.s(r.get("ord_no")), code, "buy");
             if (!ok) {
                 Logx.add("매수 주문 실패 " + lb + ": " + msg, "error");
                 kakao.push("❌ 매수 주문 실패\n" + lb + "\n" + Engine.clip(msg, 80));
@@ -402,9 +446,10 @@ public final class Trader {
                 p.bot = owned.contains(code);
             }
             eng.watchHeld(code, name);
-            Logx.add("매수 주문 " + lb + " " + qty + "주 " + (market ? "시장가" : Engine.won(limitPrice) + "원") + " · " + reason);
+            String how = Mkt.US ? "지정가 @$" + Mkt.px(usLim) : (market ? "시장가" : "@" + Engine.won(limitPrice));
+            Logx.add("매수 주문 " + lb + " " + qty + "주 " + how + " · " + reason);
             kakao.push("💰 매수 주문 " + (mock() ? "(모의)" : "(실전)") + "\n" + lb + " " + qty + "주 "
-                    + (market ? "시장가" : "@" + Engine.won(limitPrice)) + "\n≈" + Engine.won(qty * ref) + "원 · " + reason);
+                    + how + "\n≈" + Mkt.money(qty * (Mkt.US ? usLim : ref)) + " · " + reason);
             balanceDue = System.currentTimeMillis() + 3000;
             save();
         } catch (Exception e) {
@@ -438,6 +483,7 @@ public final class Trader {
             ps.last = p;
             if (p > ps.high) ps.high = p;
             if (ps.sellPending || ps.avg <= 0 || !autoOn(ps)) return;
+            if (Mkt.US && ps.placeholder) return;            // 미국: 지정가 체결 확인(잔고) 전에는 자동매도 안 함
             double pnl = (p / ps.avg - 1) * 100;
             double tp = effv(code, "take_profit"), sl = effv(code, "stop_loss"), tr = effv(code, "trail_pct");
             double tpp = effv(code, "tp_price"), slp = effv(code, "sl_price");
@@ -467,7 +513,7 @@ public final class Trader {
                         ps.slWaitAt = System.currentTimeMillis();
                         ps.slLevel = slLv;
                         ps.slWhy = slHit;
-                        notice = "⏳ 손절 조건 도달 → 1분 후 확인\n" + label(code, ps.name) + "\n" + slHit + " (기준 " + Engine.won(slLv) + "원)";
+                        notice = "⏳ 손절 조건 도달 → 1분 후 확인\n" + label(code, ps.name) + "\n" + slHit + " (기준 " + Mkt.money(slLv) + ")";
                     }
                 } else {
                     reason = slHit;
@@ -491,6 +537,7 @@ public final class Trader {
             Pos p = pos.get(code);
             if (p == null || p.qty <= 0) return new Object[]{false, "보유하지 않은 종목입니다"};
             if (!manual && !autoOn(p)) return new Object[]{false, "자동매도 꺼진 종목"};
+            if (!manual && Mkt.US && p.placeholder) return new Object[]{false, "매수 체결 확인 전"};
             if (p.sellPending && System.currentTimeMillis() - p.sellAt < 30_000) return new Object[]{false, "매도 주문 처리 중"};
             if (qty > Math.max(p.avail, p.qty)) return new Object[]{false, "매도 가능 수량(" + Math.max(p.avail, p.qty) + "주) 초과"};
             p.sellPending = true;
@@ -512,9 +559,20 @@ public final class Trader {
             lb = label(code, p.name);
         }
         try {
-            Map<String, Object> body = Json.map("dmst_stex_tp", "KRX", "stk_cd", code, "ord_qty", String.valueOf(qty),
-                    "ord_uv", "", "trde_tp", "3");
-            Map<String, Object> r = eng.rest().call("kt10001", "/api/dostk/ordr", body);
+            Map<String, Object> r;
+            double usLim = 0;
+            if (Mkt.US) {        // 미국: 현재가 − 슬리피지 지정가
+                double last = p.last > 0 ? p.last : eng.priceOf(code);
+                if (last <= 0) last = (Double) eng.rest().stockInfo(code)[1];
+                usLim = Mkt.roundPx(last * (1 - usSlip() / 100), false);
+                if (usLim <= 0) throw new Exception("현재가를 알 수 없음");
+                r = eng.rest().call("ust20001", "/api/us/ordr", Json.map("stk_cd", code, "stex_tp", Mkt.ex(code),
+                        "ord_qty", String.valueOf(qty), "ord_uv", Mkt.pxStr(usLim), "stop_pric", "", "trde_tp", "00"));
+            } else {
+                Map<String, Object> body = Json.map("dmst_stex_tp", "KRX", "stk_cd", code, "ord_qty", String.valueOf(qty),
+                        "ord_uv", "", "trde_tp", "3");
+                r = eng.rest().call("kt10001", "/api/dostk/ordr", body);
+            }
             boolean ok = "0".equals(Json.s(r.get("return_code")));
             String msg = Json.s(r.get("return_msg"));
             double est;
@@ -524,6 +582,7 @@ public final class Trader {
                 bot = owned.contains(code);
             }
             record("매도", code, p.name, qty, p.last, ok, ok ? "주문번호 " + Json.s(r.get("ord_no")) : msg, reason);
+            if (ok && Mkt.US) usTrack(Json.s(r.get("ord_no")), code, "sell");
             if (!ok) {
                 synchronized (lock) {
                     p.sellPending = false;
@@ -554,11 +613,12 @@ public final class Trader {
                     p.sellPending = false;
                 }
             }
-            Logx.add("매도 주문 " + lb + " " + qty + "주 시장가 · " + reason);
-            kakao.push("💸 매도 주문 " + (mock() ? "(모의)" : "(실전)") + "\n" + lb + " " + qty + "주 시장가\n"
-                    + reason + " · 예상손익 " + (est >= 0 ? "+" : "") + Engine.won(est) + "원");
+            String how = Mkt.US ? "지정가 @$" + Mkt.px(usLim) : "시장가";
+            Logx.add("매도 주문 " + lb + " " + qty + "주 " + how + " · " + reason);
+            kakao.push("💸 매도 주문 " + (mock() ? "(모의)" : "(실전)") + "\n" + lb + " " + qty + "주 " + how + "\n"
+                    + reason + " · 예상손익 " + (est >= 0 ? "+" : "") + Mkt.money(est) );
             double ml = n("max_loss");
-            if (ml > 0 && total <= -ml) halt("일일 손실 한도 도달 (예상 실현손익 " + Engine.won(total) + "원)");
+            if (ml > 0 && total <= -ml) halt("일일 손실 한도 도달 (예상 실현손익 " + Mkt.money(total) + ")");
             balanceDue = System.currentTimeMillis() + 3000;
             save();
         } catch (Exception e) {
@@ -640,12 +700,32 @@ public final class Trader {
 
     // ───────── 지수 연동 ─────────
     static String ixName(String code) {
-        return "001".equals(code) ? "코스피" : ("101".equals(code) ? "코스닥" : code);
+        for (String[] x : Mkt.indexes()) if (x[0].equals(code)) return x[1];
+        return code;
+    }
+
+    static int ixIdx(String code) {
+        String[][] a = Mkt.indexes();
+        for (int i = 0; i < a.length; i++) if (a[i][0].equals(code)) return i;
+        return -1;
+    }
+
+    /** 지수가 -ist% 이하로 빠졌으면 설명, 아니면 null */
+    private String ixDown(double ist) {
+        if (ist <= 0) return null;
+        String[][] a = Mkt.indexes();
+        StringBuilder sb = new StringBuilder();
+        boolean hit = false;
+        for (int i = 0; i < a.length; i++) {
+            if (ixRate[i] <= -ist) hit = true;
+            sb.append(i > 0 ? ", " : "").append(a[i][1]).append(String.format(Locale.KOREA, " %+.2f%%", ixRate[i]));
+        }
+        return hit ? sb.toString() : null;
     }
 
     /** 지수 실시간 (Engine 에서 호출) */
     public void onIndex(String code, double price, double rate) {
-        int i = "001".equals(code) ? 0 : ("101".equals(code) ? 1 : -1);
+        int i = ixIdx(code);
         if (i < 0 || price <= 0) return;
         ixRate[i] = rate;
         ixPrice[i] = price;
@@ -716,8 +796,8 @@ public final class Trader {
         switch (a) {
             case "sell_all": return scope + " 전량 매도";
             case "sell_pct": return scope + " " + Engine.g(Json.d(r.get("pct"), 50)) + "% 매도";
-            case "buy": return Json.s(r.get("name")).isEmpty() ? Json.s(r.get("code")) + " " + Engine.won(Json.d(r.get("amount"), 0)) + "원 매수"
-                    : Json.s(r.get("name")) + "(" + Json.s(r.get("code")) + ") " + Engine.won(Json.d(r.get("amount"), 0)) + "원 매수";
+            case "buy": return Json.s(r.get("name")).isEmpty() ? Json.s(r.get("code")) + " " + Mkt.money(Json.d(r.get("amount"), 0)) + " 매수"
+                    : Json.s(r.get("name")) + "(" + Json.s(r.get("code")) + ") " + Mkt.money(Json.d(r.get("amount"), 0)) + " 매수";
             case "halt_buy": return "조건식 자동매수 중지";
             case "resume_buy": return "조건식 자동매수 재개";
             default: return a;
@@ -727,11 +807,7 @@ public final class Trader {
     private static final boolean ANYTIME = System.getenv("STOCK_ALERT_ANYTIME") != null;   // 테스트 전용
 
     private void checkRules(String code, int i, double price, double rate) {
-        if (!ANYTIME) {
-            if (!weekday()) return;
-            String now = hhmm();
-            if (now.compareTo("09:00") < 0 || now.compareTo("15:20") > 0) return;
-        }
+        if (!inSession()) return;
         List<Object> rules = Json.arr(t.get("index_rules"));
         String d = today();
         for (Object o : rules) {
@@ -800,7 +876,7 @@ public final class Trader {
                 else {
                     final String nm = Json.s(r.get("name")).isEmpty() ? eng.nameOf(code) : Json.s(r.get("name"));
                     q.offer(() -> placeBuy(code, nm, 0, amt, 0, true, 0, true, reason, false));
-                    result = label(code, nm) + " " + Engine.won(amt) + "원 매수 주문";
+                    result = label(code, nm) + " " + Mkt.money(amt) + " 매수 주문";
                 }
                 break;
             }
@@ -837,7 +913,7 @@ public final class Trader {
             } else {
                 String ix = Json.s(in.get("index"));
                 String c = Json.s(in.get("cond")), a = Json.s(in.get("action"));
-                if (!"001".equals(ix) && !"101".equals(ix)) return new Object[]{false, "지수를 선택하세요"};
+                if (ixIdx(ix) < 0) return new Object[]{false, "지수를 선택하세요"};
                 if (!java.util.Arrays.asList("rate_le", "rate_ge", "price_le", "price_ge", "surge_up", "surge_dn").contains(c))
                     return new Object[]{false, "조건을 선택하세요"};
                 if (!java.util.Arrays.asList("sell_all", "sell_pct", "buy", "halt_buy", "resume_buy").contains(a))
@@ -851,7 +927,8 @@ public final class Trader {
                 if ("buy".equals(a)) {
                     String code = Engine.cleanCode(in.get("code"));
                     double amt = Json.d(Json.s(in.get("amount")).replace(",", ""), 0);
-                    if (!code.matches("[0-9A-Z]{6}")) return new Object[]{false, "매수할 종목코드 6자리를 입력하세요"};
+                    if (Mkt.US ? !code.matches("[A-Z][A-Z0-9.\\-/]{0,9}") : !code.matches("[0-9A-Z]{6}"))
+                        return new Object[]{false, Mkt.US ? "매수할 종목 티커를 입력하세요 (예: NVDA)" : "매수할 종목코드 6자리를 입력하세요"};
                     if (amt <= 0) return new Object[]{false, "매수 금액을 입력하세요"};
                     r.put("code", code);
                     r.put("amount", amt);
@@ -1058,12 +1135,8 @@ public final class Trader {
         if (wait > 0) exp = now + (long) (wait * 60_000);
         else {
             String en = Json.s(t.get("buy_end"));
-            int hh = 15, mm = 20;
-            if (en.matches("\\d\\d:\\d\\d")) {
-                hh = Integer.parseInt(en.substring(0, 2));
-                mm = Integer.parseInt(en.substring(3));
-            }
-            exp = Candles.todayAt(hh, mm);
+            if (!en.matches("\\d\\d:\\d\\d")) en = Mkt.US ? "15:45" : "15:20";
+            exp = Mkt.atHm(en);
             if (exp <= now) exp = now + 60_000;
         }
         pl.put("auto", true);
@@ -1101,13 +1174,13 @@ public final class Trader {
         } else if ("hoga".equals(ty)) {
             s = "호가 " + hogaText((int) Json.d(pl.get("hside"), 1), Json.d(pl.get("hmult"), 0));
         } else if ("touch".equals(ty)) {
-            s = "시가 " + Engine.won(Json.d(pl.get("open"), 0)) + "원 도달 (" + ("down".equals(Json.s(pl.get("side"))) ? "내려오면" : "올라오면") + ")";
+            s = "시가 " + Mkt.money(Json.d(pl.get("open"), 0)) + " 도달 (" + ("down".equals(Json.s(pl.get("side"))) ? "내려오면" : "올라오면") + ")";
         } else {
             int c = (int) Json.d(pl.get("cnt"), 1);
             s = (int) Json.d(pl.get("min"), 1) + "분봉 " + ("bear".equals(ty) ? "음봉" : "양봉") + (c > 1 ? " " + c + "개 연속" : "");
         }
         String pre = Json.b(pl.get("auto")) ? "[" + Json.s(pl.get("cond")) + "] " : "";
-        return pre + s + " → " + Engine.won(Json.d(pl.get("amount"), 0)) + "원 매수";
+        return pre + s + " → " + Mkt.money(Json.d(pl.get("amount"), 0)) + " 매수";
     }
 
     static String bearText(double min, double cnt) {
@@ -1206,7 +1279,7 @@ public final class Trader {
         String extra = bm > 0 ? "\n매수 후 " + bearText(bm, bc) : "";
         Logx.add("매수 예약 " + lb + ": " + planText(pl) + extra.replace("\n", " · "));
         kakao.push("🎯 매수 예약\n" + lb + "\n" + planText(pl) + extra);
-        String note = "open".equals(ty) && hhmm().compareTo("09:00") >= 0 ? " (다음 거래일 09:00 실행)" : "";
+        String note = "open".equals(ty) && Mkt.after(Mkt.openHm()) ? " (다음 거래일 " + Mkt.openHm() + " 실행)" : "";
         return new Object[]{true, "매수 예약됨: " + planText(pl) + note};
     }
 
@@ -1226,9 +1299,8 @@ public final class Trader {
         String ob = orderBlock();
         if (ob != null) return ob;
         checkDay();
-        if (!ANYTIME && !weekday()) return "주말";
-        String now = hhmm();
-        if (!ANYTIME && (now.compareTo("09:00") < 0 || now.compareTo("15:20") >= 0)) return "장 시간 아님";
+        String sb = sessionBlock();
+        if (sb != null) return sb;
         if (halted) return "자동매수 정지 상태 (" + haltReason + ")";
         return null;
     }
@@ -1320,7 +1392,7 @@ public final class Trader {
             double op = Json.d(pl.get("open"), 0);
             boolean down = "down".equals(Json.s(pl.get("side")));
             if (op > 0 && (Json.b(pl.get("hit_now")) || (down ? p <= op : p >= op)))
-                why = "시가 " + Engine.won(op) + "원 도달 (현재가 " + Engine.won(p) + ")";
+                why = "시가 " + Mkt.money(op) + " 도달 (현재가 " + Engine.won(p) + ")";
         } else if (!"dip".equals(ty)) {
             return;
         } else if ("rate".equals(Json.s(pl.get("basis")))) {
@@ -1328,7 +1400,7 @@ public final class Trader {
             if (rate <= -pct) why = String.format(Locale.KOREA, "전일 대비 %+.2f%% (−%.1f%% 이하)", rate, pct);
         } else {
             double tg = Json.d(pl.get("target"), 0);
-            if (tg > 0 && p <= tg) why = "현재가 " + Engine.won(p) + " ≤ 목표 " + Engine.won(tg) + "원";
+            if (tg > 0 && p <= tg) why = "현재가 " + Engine.won(p) + " ≤ 목표 " + Mkt.money(tg) ;
         }
         if (why != null) {
             final String w = why;
@@ -1354,7 +1426,7 @@ public final class Trader {
             String code = (String) x[0], lb = label(code, (String) x[1]);
             double cur = (Double) x[2], lv = (Double) x[3];
             if (cur > lv) {
-                String m = "↩ 손절 취소 " + lb + ": 1분 후 " + Engine.won(cur) + "원 > 손절 기준 " + Engine.won(lv) + "원";
+                String m = "↩ 손절 취소 " + lb + ": 1분 후 " + Mkt.money(cur) + " > 손절 기준 " + Mkt.money(lv) ;
                 Logx.add(m);
                 kakao.push(m);
             } else {
@@ -1373,8 +1445,9 @@ public final class Trader {
             ps = new ArrayList<>(plans.values());
         }
         String hm = hhmm(), d = today();
-        long open = Candles.todayAt(9, 0);
-        boolean session = weekday() && hm.compareTo("09:00") >= 0 && hm.compareTo("15:31") < 0;
+        String oh = Mkt.openHm();
+        long open = Candles.todayAt(Integer.parseInt(oh.substring(0, 2)), Integer.parseInt(oh.substring(3, 5)));
+        boolean session = Mkt.US ? inSession() : weekday() && hm.compareTo("09:00") >= 0 && hm.compareTo("15:31") < 0;
         // 분봉이 필요한 (종목, 분) 모으기
         Map<String, int[]> need = new LinkedHashMap<>();
         for (Map<String, Object> pl : ps) {
@@ -1389,7 +1462,8 @@ public final class Trader {
             }
             if ("open".equals(ty)) {
                 boolean createdBefore = Json.d(pl.get("created"), 0) < open;
-                if (weekday() && hm.compareTo("09:00") >= 0 && hm.compareTo("09:10") < 0 && createdBefore && !d.equals(Json.s(pl.get("tried")))) {
+                int osm = Mkt.sm(oh);
+                if (weekday() && Mkt.nowSm() >= osm && Mkt.nowSm() < osm + 10 && createdBefore && !d.equals(Json.s(pl.get("tried")))) {
                     synchronized (lock) {
                         pl.put("tried", d);
                     }
@@ -1458,7 +1532,7 @@ public final class Trader {
             bc = Math.max(1, effv(code, "bear_cnt"));
             auto = p != null && p.qty > 0 && autoOn(p);
         }
-        long dayOpen = Candles.todayAt(9, 0);
+        long dayOpen = Mkt.dayStartMs();
         String pty = pl == null ? "" : Json.s(pl.get("type"));
         if (("bull".equals(pty) || "bear".equals(pty)) && (int) Json.d(pl.get("min"), 0) == min) {
             boolean up = "bull".equals(pty);
@@ -1551,8 +1625,9 @@ public final class Trader {
                     lastBalance = now;
                     q.offer(this::refreshBalance);
                 }
+                if (Mkt.US) q.offer(this::usSweep);
                 String ct = Json.s(t.get("close_time"));
-                if (weekday() && !ct.isEmpty() && hhmm().compareTo(ct) >= 0 && hhmm().compareTo("15:30") < 0) {
+                if (weekday() && !ct.isEmpty() && Mkt.after(ct) && !Mkt.after(Mkt.closeHm())) {
                     boolean doIt;
                     synchronized (lock) {
                         doIt = !closedToday;
@@ -1579,12 +1654,105 @@ public final class Trader {
         q.offer(this::refreshBalance);
     }
 
+    /** 미국 잔고 ust21070 → 국내(kt00018) 모양으로 바꿔 돌려줌 */
+    static Map<String, Object> usBalance(Engine.Rest rest) throws Exception {
+        Map<String, Object> r = rest.call("ust21070", "/api/us/acnt", Json.map("stex_tp", "", "stk_cd", ""));
+        List<Object> rows = new ArrayList<>();
+        for (Object o : Json.arr(r.get("result_list"))) {
+            Map<String, Object> m = Json.obj(o);
+            String code = Engine.cleanCode(m.get("stk_cd"));
+            String exn = Json.s(m.get("stex_nm")).toUpperCase(Locale.ROOT);
+            if (exn.contains("NASDAQ") || exn.contains("나스닥")) Mkt.learn(code, "ND");
+            else if (exn.contains("AMEX") || exn.contains("아멕스")) Mkt.learn(code, "NA");
+            else if (exn.contains("NYSE") || exn.contains("뉴욕")) Mkt.learn(code, "NY");
+            double q = Json.d(m.get("poss_qty"), 0);
+            if (q <= 0) q = Json.d(m.get("qty"), 0);
+            rows.add(Json.map("stk_cd", code, "stk_nm", Json.s(m.get("frgn_stk_nm")).trim(), "rmnd_qty", q,
+                    "trde_able_qty", Json.d(m.get("sell_alowq"), q), "pur_pric", Json.d(m.get("frgn_stk_book_uv"), 0),
+                    "cur_prc", Json.d(m.get("now_pric"), 0), "evltv_prft", Json.d(m.get("pl_amt"), 0), "prft_rt", Json.d(m.get("pl_rt"), 0),
+                    "evlt_amt", Json.d(m.get("evlt_amt"), 0), "pur_amt", Json.d(m.get("frgn_stk_book_amt"), 0)));
+        }
+        r.put("acnt_evlt_remn_indv_tot", rows);
+        return r;
+    }
+
+    // ───────── 미국 미체결 정리 (지정가가 안 잡히면 취소) ─────────
+    private final List<String[]> usOrders = new ArrayList<>();     // [주문번호, 종목, buy/sell, 시각]
+    private long usCheckAt = 0;
+
+    private void usTrack(String ordNo, String code, String side) {
+        if (ordNo == null || ordNo.trim().isEmpty()) return;
+        synchronized (usOrders) {
+            usOrders.add(new String[]{ordNo.trim(), code, side, String.valueOf(System.currentTimeMillis())});
+        }
+    }
+
+    /** 타이머에서 호출: 일정 시간(기본 60초) 안 체결된 앱 주문은 취소 */
+    private void usSweep() {
+        long now = System.currentTimeMillis();
+        if (now - usCheckAt < 15_000) return;
+        usCheckAt = now;
+        long wait = (long) (Math.max(20, t.get("us_cancel_sec") == null ? 60 : Json.d(t.get("us_cancel_sec"), 60)) * 1000);
+        List<String[]> due = new ArrayList<>();
+        synchronized (usOrders) {
+            for (String[] o : usOrders) if (now - Long.parseLong(o[3]) >= wait) due.add(o);
+            if (due.isEmpty()) return;
+        }
+        try {
+            Engine.Rest rest = eng.rest();
+            if (rest == null) return;
+            Map<String, Object> r = rest.call("ust21050", "/api/us/acnt", Json.map("ord_dt", "", "slby_tp", "0", "stex_tp", "", "stk_cd", ""));
+            if (!"0".equals(Json.s(r.get("return_code")).trim())) return;
+            Map<String, Map<String, Object>> open = new HashMap<>();
+            for (Object o : Json.arr(r.get("result_list"))) {
+                Map<String, Object> m = Json.obj(o);
+                open.put(Json.s(m.get("ord_no")).trim().replaceFirst("^0+(?=.)", ""), m);
+            }
+            for (String[] o : due) {
+                Map<String, Object> m = open.get(o[0].replaceFirst("^0+(?=.)", ""));
+                synchronized (usOrders) {
+                    usOrders.remove(o);
+                }
+                if (m == null || Json.d(m.get("ord_remnq"), 0) <= 0) continue;
+                Map<String, Object> c = rest.call("ust20003", "/api/us/ordr", Json.map("orig_ord_no", o[0], "stex_tp", Mkt.ex(o[1]), "stk_cd", o[1]));
+                boolean ok = "0".equals(Json.s(c.get("return_code")).trim());
+                String lb = label(o[1], nameOf(o[1]));
+                Logx.add("미체결 " + ("buy".equals(o[2]) ? "매수" : "매도") + " 주문 취소 " + lb + " (" + (int) Json.d(m.get("ord_remnq"), 0) + "주 남음) "
+                        + (ok ? "완료" : "실패: " + Json.s(c.get("return_msg"))), ok ? "info" : "warn");
+                if (ok && "sell".equals(o[2])) {
+                    kakao.push("↩ 매도 미체결 취소\n" + lb + " – 다음 신호에 다시 매도");
+                    synchronized (lock) {
+                        Pos p = pos.get(o[1]);
+                        if (p != null) p.sellPending = false;
+                    }
+                }
+                if (ok && "buy".equals(o[2]) && Json.d(m.get("cntr_qty"), 0) <= 0) {     // 하나도 안 잡힌 매수 → 보유 표시 지움
+                    synchronized (lock) {
+                        Pos p = pos.get(o[1]);
+                        if (p != null && p.placeholder) {
+                            pos.remove(o[1]);
+                            owned.remove(o[1]);
+                        }
+                        Map<String, Object> tr = tradeRec.get(o[1]);
+                        if (tr != null && Json.s(tr.get("sell_t")).isEmpty()) tradeRec.remove(o[1]);
+                    }
+                    kakao.push("↩ 매수 미체결 취소\n" + lb + " – 지정가에 안 잡혀 주문을 취소했습니다");
+                    save();
+                }
+                balanceDue = System.currentTimeMillis() + 2000;
+            }
+        } catch (Exception e) {
+            Logx.add("미체결 확인 오류: " + e.getMessage(), "debug");
+        }
+    }
+
     private void refreshBalance() {
         try {
             Engine.Rest rest = eng.rest();
             if (rest == null) return;
-            Map<String, Object> r = rest.call("kt00018", "/api/dostk/acnt", Json.map("qry_tp", "1", "dmst_stex_tp", "KRX"));
-            if (!"0".equals(Json.s(r.get("return_code")))) {
+            Map<String, Object> r = Mkt.US ? usBalance(rest)
+                    : rest.call("kt00018", "/api/dostk/acnt", Json.map("qry_tp", "1", "dmst_stex_tp", "KRX"));
+            if (!"0".equals(Json.s(r.get("return_code")).trim())) {
                 balanceErr = Json.s(r.get("return_msg"));
                 Logx.add("잔고 조회 실패: " + balanceErr, "warn");
                 return;
@@ -1734,9 +1902,15 @@ public final class Trader {
                     "block", block == null ? "" : block, "halted", halted, "halt_reason", haltReason,
                     "buys_today", (double) buysToday, "max_buys", n("max_buys"), "realized", realized, "eval_pl", evalPl,
                     "positions", ps, "orders", new ArrayList<Object>(orders.subList(0, Math.min(60, orders.size()))),
-                    "balance_err", balanceErr, "rules", rulesView(), "plans", plansView(), "ix", Json.map("001", Json.map("price", ixPrice[0], "rate", ixRate[0]),
-                            "101", Json.map("price", ixPrice[1], "rate", ixRate[1])));
+                    "balance_err", balanceErr, "rules", rulesView(), "plans", plansView(), "ix", ixView(), "session", Mkt.session(), "us_day", usDay());
         }
+    }
+
+    private Map<String, Object> ixView() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        String[][] a = Mkt.indexes();
+        for (int i = 0; i < a.length; i++) m.put(a[i][0], Json.map("price", ixPrice[i], "rate", ixRate[i], "name", a[i][1]));
+        return m;
     }
 
     private List<Object> rulesView() {

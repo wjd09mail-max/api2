@@ -138,9 +138,37 @@ textarea{width:100%;min-height:90px;background:#0b111c;color:var(--tx);border:1p
  #ixs{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
  #ixs .ix:nth-child(2){border-top:0}
 }
+
+/* ───── 미국 앱: 흰 화면 ───── */
+body.light{--bg:#f4f6fa;--card:#fff;--line:#dfe4ee;--tx:#182033;--mu:#66728a;--ac:#2563eb;--up:#e0393e;--dn:#1f6feb;--ok:#16a34a;--warn:#b26b00}
+body.light header{background:#ffffffee}body.light h2{color:#25304a}
+body.light button.sec{background:#e9eef6;color:#1c2740}body.light button.ic{background:#eef2f8;color:#1c2740}body.light button.red{background:#e0393e}
+body.light input,body.light select,body.light textarea{background:#fff;color:var(--tx);border-color:#cfd6e3}
+body.light input[type=checkbox]{background:#fff;border-color:#98a4bb}body.light input[type=checkbox]:checked{background:var(--ac);border-color:var(--ac)}
+body.light .badge{background:#eef2f8;color:#43506a}body.light .badge.live{background:#e2f5e9;color:#137a3a}body.light .badge.hit{background:#fde8ec;color:#c0264b}body.light .badge.off{background:#fff2d9;color:#935b00}
+body.light .st,body.light .ix,body.light .od,body.light .sres .it,body.light .plan,body.light .stinst,body.light .storyrow{border-top-color:#e9edf4}
+body.light .relcard details{border-top-color:#e9edf4}
+body.light .tg.on{background:#d9f0cf}body.light .onbtn.off{background:#b3bccd}body.light .onbtn.on{background:#16a34a}
+body.light .warnbox,body.light .verwarn{background:#fff3dd;color:#8a5600}
+body.light nav{background:#fff;box-shadow:0 -1px 6px #0000000d}body.light #toast{background:#1f2a40}
+body.light .help{background:#f1f4f9;color:#4a5670}body.light code{background:#eef2f8}body.light #mask{background:#0006}body.light #sheet{background:#fff}
+body.light .seg{background:#eef2f8}body.light .seg button.on{background:#fff;color:var(--tx);box-shadow:0 1px 3px #0002}
+body.light .atb td{border-bottom-color:#edf0f5}body.light .atb td div+div{color:#55627a}body.light .atb tr.tap:active{background:#eef2f8}
+body.light .subbox,body.light .chip{background:#f4f7fb}body.light .prog{background:#e4e9f2}body.light .scond{border-top-color:#dde3ee}body.light .storyrow ol{color:#4a5670}
+body.light .qbar i{background:#8fb0e8}body.light .log .debug{color:#8a94a8}body.light .log .error{color:#c62828}body.light .dot:not(.on):not(.err){background:#c3c9d4}
+body.light .link{text-decoration-color:#2563eb88}
+body.light [style*="background:#16301f"]{background:#e3f5e9!important;color:#166534!important}
+body.light [style*="background:#16263f"]{background:#e6efff!important;color:#1d4ed8!important}
+body.light [style*="background:#111a2a"]{background:#f4f7fb!important}
+body.light [style*="color:#ffc35a"]{color:#a86400!important}body.light [style*="color:#ffb020"]{color:#a86400!important}
+body.light [style*="color:#ff8a8d"]{color:#c62828!important}body.light [style*="color:#6ea8ff"]{color:#1d4ed8!important}
+body.light svg [stroke="#232d43"]{stroke:#e3e8f0}body.light svg [fill="#8592ad"]{fill:#66728a}
+body.us .kronly{display:none!important}body:not(.us) .usonly{display:none!important}
+.mktbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--mu);margin-top:4px}.mktbar b{color:var(--tx)}
+.sess{display:inline-block;padding:1px 8px;border-radius:20px;font-weight:700;font-size:11.5px;background:#eef2f8;color:#43506a}.sess.reg{background:#e2f5e9;color:#137a3a}.sess.day{background:#fff2d9;color:#935b00}
 </style></head><body>
 <header><div class="top hw"><span id="dot" class="dot"></span><span id="status">불러오는 중…</span>
-<button id="btnStart" data-act="startAsk">▶<span class="lb"> 시작</span></button><button id="btnStop" class="red" style="display:none" data-act="stop">■<span class="lb"> 중지</span></button><button class="sec" data-act="exit" title="앱 완전 종료">✖<span class="lb"> 종료</span></button></div></header>
+<button id="btnStart" data-act="startAsk">▶<span class="lb"> 시작</span></button><button id="btnStop" class="red" style="display:none" data-act="stop">■<span class="lb"> 중지</span></button><button class="sec" data-act="exit" title="앱 완전 종료">✖<span class="lb"> 종료</span></button></div><div class="mktbar hw usonly" id="mktbar"></div></header>
 <main>
 <section class="tab on" id="t-watch">
   <div class="card"><h2>🏛 지수 <span class="sp"></span><span class="mu">기본 감시 · 🔔로 설정</span></h2><div id="ixs"></div></div>
@@ -166,7 +194,7 @@ textarea{width:100%;min-height:90px;background:#0b111c;color:var(--tx);border:1p
    <div class="mu" style="margin-top:6px">지수 조건이 맞으면 정해 둔 동작을 <b>하루 1번</b> 실행합니다 (평일 09:00~15:20).</div></div>
   <div class="card"><h2>⚙️ 자동매매 설정</h2>
    <div class="subbox" style="margin:0 0 6px"><label style="font-weight:700;color:var(--tx)">🤖 조건식 편입 시 매수 방식</label>
-    <select id="tr_auto_mode"><option value="now">⚡ 편입 즉시 매수</option><option value="dip">📉 편입가 대비 N% 하락하면 매수</option><option value="bull">🕯️ n분봉 양봉 N개 나오면 매수</option><option value="bear">🕯️ n분봉 음봉 N개 나오면 매수</option><option value="touch">🎯 시가(시작가)에 오면 매수</option><option value="hoga">📊 호가잔량 X배이면 매수</option></select>
+    <select id="tr_auto_mode"><option value="now">⚡ 편입 즉시 매수</option><option value="dip">📉 편입가 대비 N% 하락하면 매수</option><option value="bull">🕯 n분봉 양봉 N개 나오면 매수</option><option value="bear">🕯 n분봉 음봉 N개 나오면 매수</option><option value="touch">🎯 시가(시작가)에 오면 매수</option><option value="hoga">📊 호가잔량 X배이면 매수</option></select>
     <div class="grid2" id="am_box">
      <div class="am am_hoga"><label>어느 쪽이 많을 때</label><select id="tr_auto_hside"><option value="1">매도잔량이 X배 많을 때</option><option value="2">매수잔량이 X배 많을 때</option></select></div>
      <div class="am am_hoga"><label>배수 X (1~50)</label><input id="tr_auto_hmult" inputmode="decimal"></div>
@@ -188,7 +216,7 @@ textarea{width:100%;min-height:90px;background:#0b111c;color:var(--tx);border:1p
       <div><label>그때 할 일</label><select id="tr_hoga_act"><option value="1">매도 (수익·손실 관계없이)</option><option value="2">익절 (수익일 때만)</option><option value="3">손절 (손실일 때만)</option></select></div>
       <div><label>지속 시간(초) · 잠깐 튀는 것 거르기</label><input id="tr_hoga_hold" inputmode="numeric"></div></div>
      <div class="mu" style="margin-top:4px">매도호가 총잔량 · 매수호가 총잔량을 키움 실시간(0D)으로 받아 비교합니다.</div></div>
-    <div style="grid-column:1/-1" class="subbox"><div class="sw" style="margin:4px 0"><input type="checkbox" id="tr_prog_on"><span style="font-weight:700">🏭 프로그램 매수·매도 조건 매도 (보유 종목 기본값)</span></div>
+    <div style="grid-column:1/-1" class="subbox kronly"><div class="sw" style="margin:4px 0"><input type="checkbox" id="tr_prog_on"><span style="font-weight:700">🏭 프로그램 매수·매도 조건 매도 (보유 종목 기본값)</span></div>
      <div class="grid2"><div><label>방향</label><select id="tr_prog_dir"><option value="2">프로그램 순매도일 때</option><option value="1">프로그램 순매수일 때</option></select></div>
       <div><label>기간(분) · 0=오늘 누적</label><input id="tr_prog_min" inputmode="numeric"></div>
       <div><label>수량(주) 이상</label><input id="tr_prog_qty" inputmode="numeric"></div>
@@ -196,14 +224,20 @@ textarea{width:100%;min-height:90px;background:#0b111c;color:var(--tx);border:1p
      <div class="mu" style="margin-top:4px">예) 순매도 · 5분 · 10,000주 → 최근 5분 동안 프로그램이 1만 주 이상 순매도하면 매도. 프로그램매매는 키움(ka90008)에서 1분마다 받습니다.</div></div>
     <div style="grid-column:1/-1" class="sw"><input type="checkbox" id="tr_sl_confirm"><span>⏳ <b>손절 1분 확인</b> — 손절가에 닿으면 바로 팔지 않고 1분 뒤 손절가보다 높으면 취소, 같거나 낮으면 매도</span></div>
     <div style="grid-column:1/-1" class="sw"><input type="checkbox" id="tr_tp_bear"><span>🎯 <b>익절 후 음봉 매도</b> — 익절가에 닿은 뒤 <select id="tr_tp_bear_min" style="width:auto;display:inline-block;padding:4px 6px"></select> 음봉이 나올 때만 매도</span></div>
-    <div><label>🕯️ 음봉 매도: n분봉 · 끔=사용 안 함</label><select id="tr_bear_min"></select></div>
-    <div><label>🕯️ 음봉 연속 개수 (1=음봉 1개)</label><input id="tr_bear_cnt" inputmode="numeric"></div>
+    <div><label>🕯 음봉 매도: n분봉 · 끔=사용 안 함</label><select id="tr_bear_min"></select></div>
+    <div><label>🕯 음봉 연속 개수 (1=음봉 1개)</label><input id="tr_bear_cnt" inputmode="numeric"></div>
     <div><label>하루 최대 매수 횟수</label><input id="tr_max_buys" inputmode="numeric"></div>
     <div><label>최대 동시 보유 종목</label><input id="tr_max_positions" inputmode="numeric"></div>
     <div><label>일일 손실 한도(원) → 매수 정지</label><input id="tr_max_loss" inputmode="numeric"></div>
     <div><label>매수 시작 시각</label><input id="tr_buy_start" placeholder="09:05"></div>
     <div><label>매수 마감 시각</label><input id="tr_buy_end" placeholder="15:00"></div>
     <div><label>장마감 일괄 매도 시각 · 비우면 끔</label><input id="tr_close_time" placeholder="15:15"></div>
+    <div style="grid-column:1/-1" class="subbox usonly"><label style="font-weight:700;color:var(--tx)">🇺🇸 미국 주문 · 시간 (뉴욕시간 ET 기준)</label>
+     <div class="sw" style="margin:4px 0"><input type="checkbox" id="tr_us_day"><span>☀️ <b>주간거래</b> 시간에도 자동매매 <span class="mu" id="usDayKst"></span></span></div>
+     <div class="grid2"><div><label>빠른지정가 여유(%) · 매수 +, 매도 −</label><input id="tr_us_slip" inputmode="decimal"></div>
+      <div><label>안 잡힌 주문 취소(초)</label><input id="tr_us_cancel_sec" inputmode="numeric"></div></div>
+     <div class="mu" style="margin-top:4px">미국 주식은 <b>지정가</b>로만 주문합니다. ‘빠른지정가’ = 현재가에 여유를 더한(매수)·뺀(매도) 지정가로 바로 체결되게 냅니다. 정해진 시간 안에 안 잡히면 자동 취소합니다.<br>매수 시작·마감·일괄 매도 시각은 <b>뉴욕시간</b>입니다. 거래일은 뉴욕 20:00(주간거래 시작)에 바뀝니다. 예) 매수 20:05 ~ 15:45 = 주간거래 시작부터 정규장 마감 15분 전까지.</div>
+     <div class="mu" id="usClock" style="margin-top:4px"></div></div>
     <div><label>지수 −N% 이하면 신규 매수 중단</label><input id="tr_index_stop" inputmode="decimal"></div>
     <div><label>지수 −N% 이하면 전량 매도 · 0=끔</label><input id="tr_index_sell" inputmode="decimal"></div>
    </div>
@@ -305,7 +339,23 @@ function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';cl
 async function api(path,body){const o={method:body===undefined?'GET':'POST',headers:{'X-PIN':PIN,'Content-Type':'application/json'}};if(body!==undefined)o.body=JSON.stringify(body);
  const r=await fetch(path,o);if(r.status===401){$('#status').textContent='앱을 다시 열어 주세요';throw new Error('PIN');}return r.json();}
 async function act(path,body){try{const r=await api(path,body||{});toast((r.ok?'✅ ':'⚠️ ')+r.msg);refresh();return r;}catch(e){}}
-const f=(n,d=0)=>n==null?'-':Number(n).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d});
+let US=false;
+const f=(n,d)=>{if(n==null)return '-';let mx;if(d==null){const x=Math.abs(Number(n));d=US&&!Number.isInteger(Math.round(x*1e6)/1e6)?2:0;mx=US&&x<1&&x>0?4:d;}else mx=d;return Number(n).toLocaleString('ko-KR',{maximumFractionDigits:mx,minimumFractionDigits:d});};
+const M=n=>{if(n==null)return '-';if(!US)return f(n)+'원';const a=Math.abs(n);return (n<0?'-':'')+'$'+a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:a<1&&a>0?4:2});};
+const RP=p=>p?(US?(+p<1?(+p).toFixed(4):(+p).toFixed(2)):Math.round(p)):'';
+const ixNm=c=>((S&&S.indices||[]).find(x=>x.code===c)||{}).name||({'001':'코스피','101':'코스닥'})[c]||c;
+const chartUrl=(code,ix)=>US?'https://m.search.naver.com/search.naver?query='+encodeURIComponent((ix?ixNm(ix):code)+' 주가'):(ix?`https://m.stock.naver.com/domestic/index/${IXURL[ix]}/total`:`https://m.stock.naver.com/domestic/stock/${code}/total`);
+const UST=[[/\(원\)/g,'($)'],['영웅문4 [0150]','영웅문Global'],['영웅문 [0150]','영웅문Global'],['영웅문4','영웅문Global'],['코스피·코스닥','S&P500·나스닥100'],
+ ['(평일 09:00~15:20)','(정규장·주간거래 시간)'],['시초가 매수 (09:00)','시초가 매수 (정규장 09:30)'],['평일 09:00 장 시작 직후','정규장 시작(뉴욕 09:30) 직후'],['09:00 이후에 예약하면','09:30 이후에 예약하면'],
+ ['종목명·코드·초성으로 찾기 (예: 삼성전자, 하이닉스, ㅅㅅㅈㅈ)','종목명·티커로 찾기 (예: 엔비디아, NVDA, apple)'],['국내잔고','미국잔고'],['키움 실시간(0D)','키움 실시간(FT)'],['네이버 차트','차트'],
+ ['📡 조건검색 알림','🇺🇸 미국주식 알림'],['ETF 코드는 예시입니다. 키움/네이버에서 종목코드를 꼭 확인하세요.','ETF 티커는 예시입니다. 꼭 확인하세요.'],['등록된 종목코드','등록된 티커'],['종목코드','티커'],
+ ['매수 시작 시각','매수 시작 (뉴욕시간)'],['매수 마감 시각','매수 마감 (뉴욕시간)'],['장마감 일괄 매도 시각','정규장 일괄 매도 (뉴욕시간)'],['시장가','빠른지정가'],['이 앱은 알림 전용이라 주문 기능이 없습니다.','']];
+const USPH={'005930, 000660':'NVDA, AAPL','예: 114800':'예: SH','예: KODEX 인버스':'예: 숏 S&P500','09:05':'20:05','15:00':'15:45','15:15':'15:50','종목명 입력':'종목명 또는 티커'};
+function curFix(root){if(!US||!root)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const ns=[];while(w.nextNode())ns.push(w.currentNode);
+ ns.forEach(n=>{let t=n.nodeValue,o=t;UST.forEach(([a,b])=>{t=typeof a==='string'?t.split(a).join(b):t.replace(a,b);});if(t!==o)n.nodeValue=t;});
+ root.querySelectorAll('input,textarea').forEach(e=>{if(e.placeholder&&USPH[e.placeholder]!=null)e.placeholder=USPH[e.placeholder];if(e.getAttribute('inputmode')==='numeric')e.setAttribute('inputmode',e.id==='ru_code'?'text':'decimal');});}
+function setUS(){US=true;document.body.classList.add('light','us');document.title='미국주식 알림';curFix(document.body);
+ const h=$('#t-watch .card h2');if(h)h.innerHTML='🏛 지수 (ETF) <span class="sp"></span><span class="mu">SPY·QQQ·DIA · 🔔로 설정</span>';}
 const cls=r=>r>0?'up':r<0?'dn':'';const sg=r=>r==null?'-':(r>0?'+':'')+Number(r).toFixed(2)+'%';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const enc=s=>encodeURIComponent(s);const mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');const dec=s=>decodeURIComponent(s);
@@ -337,18 +387,21 @@ function renderTrade(){const T=S.trade,C=S.trade_cfg;const buySlots=(S.slots||[]
  <div class="mu" style="margin-top:4px">ON: 💰 표시한 조건식에 편입되면 자동 매수 · 수동 매수는 📊감시 탭 종목의 💰 · 보유 종목 자동매도는 종목별 ⚙ 설정</div>
  ${T.block&&(T.enabled||T.positions.length)?`<div class="warnbox">⚠ 주문 불가: ${esc(T.block)}</div>`:''}
  ${T.halted?`<div class="warnbox">⛔ 자동매수 정지: ${esc(T.halt_reason)} <button class="sec sm" data-act="trResume" style="margin-left:6px">재개</button></div>`:''}
- <div class="stats"><span>오늘 매수 <b>${T.buys_today}/${T.max_buys}</b>회</span><span>예상 실현손익 <b class="${cls(T.realized)}">${T.realized>=0?'+':''}${f(T.realized)}원</b></span><span>평가손익 <b class="${cls(T.eval_pl)}">${T.eval_pl>=0?'+':''}${f(T.eval_pl)}원</b></span></div>
- <div class="mu" style="margin-top:6px">매수 방식: <b>${({now:'편입 즉시',dip:'편입가 −'+C.auto_pct+'%',bull:C.auto_min+'분봉 양봉 '+C.auto_cnt+'개',bear:C.auto_min+'분봉 음봉 '+C.auto_cnt+'개',touch:'시가 도달',hoga:(C.auto_hside==2?'매수':'매도')+'잔량 '+C.auto_hmult+'배'})[C.auto_mode||'now']}</b> · 매수 조건식: ${buySlots.length?buySlots.map(n=>`<span class="badge live">${esc(n)}</span>`).join(''):'<b style="color:#ffc35a">없음 – 조건식 탭에서 💰를 켜세요</b>'} · 익절 +${C.take_profit}% · 손절 −${C.stop_loss}%${C.trail_pct>0?' · 트레일링 '+C.trail_pct+'%':''} · ${f(C.buy_amount)}원/종목</div>
+ <div class="stats"><span>오늘 매수 <b>${T.buys_today}/${T.max_buys}</b>회</span><span>예상 실현손익 <b class="${cls(T.realized)}">${T.realized>=0?'+':''}${M(T.realized)}</b></span><span>평가손익 <b class="${cls(T.eval_pl)}">${T.eval_pl>=0?'+':''}${M(T.eval_pl)}</b></span></div>
+ <div class="mu" style="margin-top:6px">매수 방식: <b>${({now:'편입 즉시',dip:'편입가 −'+C.auto_pct+'%',bull:C.auto_min+'분봉 양봉 '+C.auto_cnt+'개',bear:C.auto_min+'분봉 음봉 '+C.auto_cnt+'개',touch:'시가 도달',hoga:(C.auto_hside==2?'매수':'매도')+'잔량 '+C.auto_hmult+'배'})[C.auto_mode||'now']}</b> · 매수 조건식: ${buySlots.length?buySlots.map(n=>`<span class="badge live">${esc(n)}</span>`).join(''):'<b style="color:#ffc35a">없음 – 조건식 탭에서 💰를 켜세요</b>'} · 익절 +${C.take_profit}% · 손절 −${C.stop_loss}%${C.trail_pct>0?' · 트레일링 '+C.trail_pct+'%':''} · ${M(C.buy_amount)}/종목</div>
  ${T.balance_err?`<div class="mu" style="color:#ffb020;margin-top:4px">잔고 조회: ${esc(T.balance_err)}</div>`:''}`;
  $('#trPos').innerHTML=T.positions.length?T.positions.map(p=>`<div class="st"><div class="l1" data-act="chart" data-code="${p.code}"><span class="nm link">${esc(p.name)}</span><span class="cd">${p.code}</span>${p.auto?'<span class="badge live">🤖자동매도</span>':'<span class="badge">자동매도 OFF</span>'}${p.custom?'<span class="badge">⚙개별</span>':''}${p.bot?'':'<span class="badge">직접보유</span>'}${p.pending?'<span class="badge off">매도중</span>':''}${p.wait?'<span class="badge">체결대기</span>':''}<span class="px">${f(p.last)}<small class="${cls(p.pnl)}">${sg(p.pnl)}</small></span></div>
-  <div class="l2"><span>${f(p.qty)}주 · 평단 ${f(p.avg)} · <b class="${cls(p.pnl)}">${(p.last-p.avg)*p.qty>=0?'+':''}${f((p.last-p.avg)*p.qty)}원</b>${p.auto?`<br>익절 ${p.eff.tp_price?f(p.eff.tp_price)+'원':'+'+p.eff.take_profit+'%'} · 손절 ${p.eff.sl_price?f(p.eff.sl_price)+'원':'−'+p.eff.stop_loss+'%'}${p.eff.trail_pct>0?' · 트레일링 '+p.eff.trail_pct+'%':''}${p.bear?' · 🕯️'+esc(p.bear):''}${p.eff.sl_confirm>0?' · ⏳손절 1분확인':''}${p.eff.tp_bear_min>0?' · 🎯익절 후 '+p.eff.tp_bear_min+'분 음봉':''}${p.sl_wait>=0?`<br><b style="color:var(--warn,#f5a623)">⏳ 손절 확인 중 ${p.sl_wait}초</b>`:''}${p.tp_armed?`<br><b style="color:#9cc2ff">🎯 익절 도달 · ${p.eff.tp_bear_min}분봉 음봉 대기</b>`:''}`:''}</span><span class="bt"><button class="sec sm" data-act="posSheet" data-code="${p.code}">⚙ 설정</button><button class="red sm" data-act="trSell" data-code="${p.code}">매도</button></span></div></div>`).join(''):'<div class="empty">보유 종목이 없습니다</div>';
+  <div class="l2"><span>${f(p.qty)}주 · 평단 ${f(p.avg)} · <b class="${cls(p.pnl)}">${(p.last-p.avg)*p.qty>=0?'+':''}${M((p.last-p.avg)*p.qty)}</b>${p.auto?`<br>익절 ${p.eff.tp_price?M(p.eff.tp_price):'+'+p.eff.take_profit+'%'} · 손절 ${p.eff.sl_price?M(p.eff.sl_price):'−'+p.eff.stop_loss+'%'}${p.eff.trail_pct>0?' · 트레일링 '+p.eff.trail_pct+'%':''}${p.bear?' · 🕯'+esc(p.bear):''}${p.eff.sl_confirm>0?' · ⏳손절 1분확인':''}${p.eff.tp_bear_min>0?' · 🎯익절 후 '+p.eff.tp_bear_min+'분 음봉':''}${p.sl_wait>=0?`<br><b style="color:var(--warn,#f5a623)">⏳ 손절 확인 중 ${p.sl_wait}초</b>`:''}${p.tp_armed?`<br><b style="color:#9cc2ff">🎯 익절 도달 · ${p.eff.tp_bear_min}분봉 음봉 대기</b>`:''}`:''}</span><span class="bt"><button class="sec sm" data-act="posSheet" data-code="${p.code}">⚙ 설정</button><button class="red sm" data-act="trSell" data-code="${p.code}">매도</button></span></div></div>`).join(''):'<div class="empty">보유 종목이 없습니다</div>';
  $('#trRules').innerHTML=ruleList(T.rules);
  const PL=T.plans||[];$('#plCnt').textContent=PL.length?PL.length+'건':'';
  $('#trPlans').innerHTML=PL.length?PL.map(x=>`<div class="plan"><div class="l1"><span class="nm link" data-act="chart" data-code="${x.code}"><b>${esc(x.name||x.code)}</b></span><span class="cd mu">${x.code}</span>${x.price?`<span>${f(x.price)} <small class="${cls(x.rate)}">${sg(x.rate)}</small></span>`:''}<span class="bt"><button class="sec sm" data-act="tradeSheet" data-code="${x.code}">수정</button> <button class="sec sm" data-act="plCancel" data-code="${x.code}">취소</button></span></div>
-  <div class="mu" style="margin-top:3px">${x.auto?`<span class="badge off">🤖 자동 · ${x.until}까지</span> `:''}🎯 ${esc(x.text)}${x.sell?'<br>🕯️ 매수 후 '+esc(x.sell):''}</div></div>`).join(''):'<div class="empty">예약이 없습니다</div>';
+  <div class="mu" style="margin-top:3px">${x.auto?`<span class="badge off">🤖 자동 · ${x.until}까지</span> `:''}🎯 ${esc(x.text)}${x.sell?'<br>🕯 매수 후 '+esc(x.sell):''}</div></div>`).join(''):'<div class="empty">예약이 없습니다</div>';
  $('#trOrders').innerHTML=T.orders.length?T.orders.map(o=>`<div class="od"><span class="mu">${o.t}</span> <span class="s ${o.side==='매수'?'up':'dn'}">${o.side}</span><b>${esc(o.name||o.code)}</b> ${f(o.qty)}주 ${o.price?'@'+f(o.price):''} ${o.ok?'✅':'❌'}<div class="mu">${esc(o.reason)} · ${esc(o.msg)}</div></div>`).join(''):'<div class="empty">오늘 주문이 없습니다</div>';
  if(!trFilled){trFilled=true;for(const k in C){const el=$('#tr_'+k);if(!el)continue;if(el.type==='checkbox')el.checked=!!C[k];else el.value=C[k];}$('#tr_tp_bear').checked=C.tp_bear_min>0;$('#tr_tp_bear_min').value=C.tp_bear_min>0?C.tp_bear_min:3;amUI();}}
 function render(){
+ if(S.market==='US'&&!US)setUS();
+ if(US&&S.mkt){const k=S.mkt;$('#mktbar').innerHTML=`🇺🇸 뉴욕 <b>${k.local}</b> · 한국 <b>${k.kst}</b> <span class="sess ${k.session}">${esc(k.session_name)}</span><span>정규장 한국 ${k.open_kst}~ · 주간거래 ${k.day_kst}</span>`;
+  const uc=$('#usClock');if(uc)uc.textContent=`지금 뉴욕 ${k.local} (한국 ${k.kst}) · ${k.session_name} · 거래일 ${k.day.slice(4,6)}/${k.day.slice(6)}`;const ud=$('#usDayKst');if(ud)ud.textContent='(한국 '+k.day_kst+')';}
  $('#status').textContent=S.status+(S.error&&!S.connected?' · '+S.error:'');
  $('#dot').className='dot '+(S.connected?'on':S.error?'err':'');
  $('#btnStart').style.display=S.running?'none':'';$('#btnStop').style.display=S.running?'':'none';
@@ -373,7 +426,7 @@ function readSlots(){const C=S.conditions;return [...document.querySelectorAll('
  return{enabled:en,seq:'',name:txt.value.trim(),buy};});}
 
 // ── 알림 설정 시트 ──
-function openSheet(html){$('#sheet').innerHTML=html;$('#sheet').style.display='block';$('#mask').style.display='block';}
+function openSheet(html){$('#sheet').innerHTML=html;curFix($('#sheet'));$('#sheet').style.display='block';$('#mask').style.display='block';}
 function closeSheet(){$('#sheet').style.display='none';$('#mask').style.display='none';}
 $('#mask').onclick=()=>{if(_askRes)answer(false);else closeSheet();};
 const v=x=>(x==null||x===0||x==='')?'':x;
@@ -383,6 +436,7 @@ function startSheet(){const cur=S.scan_min||0;const opts=[[0,'⚡ 실시간'],[1
  <div class="row" style="margin-top:12px"><button class="sec" data-act="close">취소</button></div>`);}
 function ruleList(rs){return rs.length?rs.map(r=>`<div class="od"><span class="badge ${r.enabled?'live':''}">${r.name}</span> <b>${esc(r.cond)}</b> → ${esc(r.action)} ${r.fired?'<span class="badge off">오늘 실행됨</span>':''}
  <div class="row" style="margin-top:4px;justify-content:flex-end;gap:6px"><span></span>${r.fired?`<button class="sec sm nf" data-act="ruleOp" data-op="rearm" data-id="${r.id}">다시 실행 가능</button>`:''}<button class="sec sm nf" data-act="ruleOp" data-op="toggle" data-id="${r.id}">${r.enabled?'끄기':'켜기'}</button><button class="sec sm nf" data-act="ruleOp" data-op="del" data-id="${r.id}">🗑</button></div></div>`).join(''):'<div class="empty">규칙이 없습니다 – ＋ 규칙 추가</div>';}
+const PRESET_US={SPY:{inv:['SH','ProShares 숏 S&P500'],lev:['SSO','ProShares 울트라 S&P500']},QQQ:{inv:['PSQ','ProShares 숏 QQQ'],lev:['QLD','ProShares 울트라 QQQ']},DIA:{inv:['DOG','ProShares 숏 다우30'],lev:['DDM','ProShares 울트라 다우30']}};
 const PRESET={'001':{inv:['114800','KODEX 인버스'],lev:['122630','KODEX 레버리지']},'101':{inv:['251340','KODEX 코스닥150선물인버스'],lev:['233740','KODEX 코스닥150레버리지']}};
 function ruleSheet(ix){const C=S.trade_cfg;
  openSheet(`<h3>🏛 지수 연동 매매 규칙 추가</h3>
@@ -390,7 +444,7 @@ function ruleSheet(ix){const C=S.trade_cfg;
  <div class="grid2" style="gap:6px;margin-top:6px"><button class="sec sm" data-act="preset" data-p="def">🛡 −2% 하락 → 전량 매도</button><button class="sec sm" data-act="preset" data-p="half">✂ 5분 −1% 급락 → 50% 매도</button>
  <button class="sec sm" data-act="preset" data-p="inv">🔻 −1.5% → 인버스 ETF 매수</button><button class="sec sm" data-act="preset" data-p="lev">🔺 +1% → 레버리지 ETF 매수</button></div>
  <div class="grid2" style="margin-top:6px">
- <div><label>지수</label><select id="ru_index"><option value="001" ${ix==='001'?'selected':''}>코스피</option><option value="101" ${ix==='101'?'selected':''}>코스닥</option></select></div>
+ <div><label>지수</label><select id="ru_index">${(US?S.indices:[{code:'001',name:'코스피'},{code:'101',name:'코스닥'}]).map(i=>`<option value="${i.code}" ${ix===i.code?'selected':''}>${esc(i.name)}${US?' ('+i.code+')':''}</option>`).join('')}</select></div>
  <div><label>조건</label><select id="ru_cond"><option value="rate_le">등락률 −N% 이하</option><option value="rate_ge">등락률 +N% 이상</option><option value="surge_dn">N분 내 −X% 급락</option><option value="surge_up">N분 내 +X% 급등</option><option value="price_le">지수 값 이하</option><option value="price_ge">지수 값 이상</option></select></div>
  <div><label id="ru_vlabel">값(%)</label><input id="ru_value" inputmode="decimal" placeholder="예: 2"></div>
  <div class="ru_min"><label>시간창(분)</label><input id="ru_minutes" inputmode="numeric" value="5"></div>
@@ -404,7 +458,7 @@ function ruleSheet(ix){const C=S.trade_cfg;
  <div class="row" style="margin-top:10px"><button data-act="ruleAdd">추가</button><button class="sec" data-act="close">닫기</button></div>`);updRuleForm();}
 function updRuleForm(){const c=$('#ru_cond'),a=$('#ru_action');if(!c||!a)return;const cv=c.value,av=a.value;
  document.querySelectorAll('.ru_min').forEach(e=>e.style.display=cv.startsWith('surge')?'':'none');
- $('#ru_vlabel').textContent=cv.startsWith('price')?'지수 값':'값(%)';
+ $('#ru_vlabel').textContent=cv.startsWith('price')?(US?'ETF 가격($)':'지수 값'):'값(%)';
  document.querySelectorAll('.ru_scope').forEach(e=>e.style.display=av.startsWith('sell')?'':'none');
  document.querySelectorAll('.ru_pct').forEach(e=>e.style.display=av==='sell_pct'?'':'none');
  document.querySelectorAll('.ru_buy').forEach(e=>e.style.display=av==='buy'?'':'none');}
@@ -412,18 +466,18 @@ document.addEventListener('change',e=>{if(e.target&&(e.target.id==='ru_cond'||e.
 function applyPreset(k){const ix=$('#ru_index').value;const set=(id,v)=>{$('#'+id).value=v;};
  if(k==='def'){set('ru_cond','rate_le');set('ru_value','2');set('ru_action','sell_all');set('ru_scope','auto');}
  if(k==='half'){set('ru_cond','surge_dn');set('ru_value','1');set('ru_minutes','5');set('ru_action','sell_pct');set('ru_pct','50');set('ru_scope','auto');}
- if(k==='inv'){set('ru_cond','rate_le');set('ru_value','1.5');set('ru_action','buy');set('ru_code',PRESET[ix].inv[0]);set('ru_name',PRESET[ix].inv[1]);}
- if(k==='lev'){set('ru_cond','rate_ge');set('ru_value','1');set('ru_action','buy');set('ru_code',PRESET[ix].lev[0]);set('ru_name',PRESET[ix].lev[1]);}
+ if(k==='inv'){set('ru_cond','rate_le');set('ru_value','1.5');set('ru_action','buy');const PS=(US?PRESET_US:PRESET)[ix]||{inv:['',''],lev:['','']};set('ru_code',PS.inv[0]);set('ru_name',PS.inv[1]);}
+ if(k==='lev'){set('ru_cond','rate_ge');set('ru_value','1');set('ru_action','buy');const PL=(US?PRESET_US:PRESET)[ix]||{inv:['',''],lev:['','']};set('ru_code',PL.lev[0]);set('ru_name',PL.lev[1]);}
  updRuleForm();}
 let SNAME={};
 function tradeSheet(code){const r=S.watch.find(x=>x.code===code)||{code,name:SNAME[code]||code,price:0,rate:0};const pr=planOf(code);const p=held(code);const C=S.trade_cfg;
  openSheet(`<h3>💰 ${esc(r.name)} <span class="mu">${code}</span> <span class="badge ${S.trade.mock?'live':'off'}">${S.trade.mock?'모의':'실전'}</span></h3>
- <div class="mu">현재가 <b style="color:var(--tx)">${r.price?f(r.price)+'원':'-'}</b> <span class="${cls(r.rate)}">${r.price?sg(r.rate):''}</span> · <a href="#" data-act="chart" data-code="${code}" style="color:#6ea8ff">📈 차트</a></div>
- ${p?`<div class="warnbox" style="background:#16301f;color:#7fe0a5">보유 ${f(p.qty)}주 · 평단 ${f(p.avg)} · <b>${sg(p.pnl)}</b> (${(p.last-p.avg)*p.qty>=0?'+':''}${f((p.last-p.avg)*p.qty)}원)</div>`:''}
+ <div class="mu">현재가 <b style="color:var(--tx)">${r.price?M(r.price):'-'}</b> <span class="${cls(r.rate)}">${r.price?sg(r.rate):''}</span> · <a href="#" data-act="chart" data-code="${code}" style="color:#6ea8ff">📈 차트</a></div>
+ ${p?`<div class="warnbox" style="background:#16301f;color:#7fe0a5">보유 ${f(p.qty)}주 · 평단 ${f(p.avg)} · <b>${sg(p.pnl)}</b> (${(p.last-p.avg)*p.qty>=0?'+':''}${M((p.last-p.avg)*p.qty)})</div>`:''}
  ${S.trade.block?`<div class="warnbox">⚠ ${esc(S.trade.block)}</div>`:''}
  <h2 style="margin-top:12px">매수</h2>
  <div class="grid2"><div><label>금액(원)</label><input id="b_amount" inputmode="numeric" value="${C.buy_amount}"></div><div><label>또는 수량(주) · 우선</label><input id="b_qty" inputmode="numeric" placeholder="비우면 금액 기준"></div>
- <div><label>주문 방식</label><select id="b_type"><option value="market">시장가</option><option value="limit">지정가</option></select></div><div><label>지정가 가격(원)</label><input id="b_price" inputmode="numeric" value="${r.price?Math.round(r.price):''}"></div></div>
+ <div><label>주문 방식</label><select id="b_type"><option value="market">시장가</option><option value="limit">지정가</option></select></div><div><label>지정가 가격(원)</label><input id="b_price" inputmode="numeric" value="${RP(r.price)}"></div></div>
  <div class="row" style="margin-top:8px"><input type="checkbox" id="b_manage" class="nf" checked><span>매수 후 자동매도 관리 (익절 +${C.take_profit}% / 손절 −${C.stop_loss}%, 보유 후 ⚙에서 변경)</span></div>
  <div class="row" style="margin-top:10px"><button class="red" data-act="doBuy" data-code="${code}">매수 주문</button></div>
  ${p?`<h2 style="margin-top:14px">매도</h2><div class="grid2"><div><label>수량(주) · 비우면 전량</label><input id="s_qty" inputmode="numeric" placeholder="${f(p.avail||p.qty)}주 전량"></div><div style="display:flex;align-items:flex-end"><button class="" style="width:100%;background:#2d6cdf" data-act="doSell" data-code="${code}">시장가 매도</button></div></div>
@@ -431,22 +485,22 @@ function tradeSheet(code){const r=S.watch.find(x=>x.code===code)||{code,name:SNA
  ${(S.story&&S.story.stories.length)?`<h2 style="margin-top:16px">📖 스토리 적용</h2><div class="row"><select id="st_pick">${S.story.stories.map(x=>`<option value="${x.id}">${esc(x.name)}${x.enabled?'':' (꺼짐)'}</option>`).join('')}</select><button class="nf" data-act="storyAttach" data-code="${code}">시작</button></div><div class="mu">이 종목을 선택한 스토리의 1단계부터 진행합니다 (편입가 = 지금 가격).</div>`:''}
  <h2 style="margin-top:16px">🎯 자동 매수 예약 ${pr?'<span class="badge live">예약 중</span>':''}</h2>
  ${pr?`<div class="warnbox" style="background:#16263f;color:#9cc2ff">현재 예약: ${esc(pr.text)}${pr.sell?'<br>매수 후 '+esc(pr.sell):''}</div>`:''}
- <label>매수 조건</label><select id="pl_type"><option value="dip">📉 몇 % 아래로 떨어지면 매수</option><option value="open">🔔 시초가 매수 (09:00)</option><option value="bull">🕯️ n분봉 양봉이면 매수</option><option value="bear">🕯️ n분봉 음봉이면 매수</option><option value="touch">🎯 시가(시작가)에 오면 매수</option><option value="hoga">📊 호가잔량 X배이면 매수</option></select>
+ <label>매수 조건</label><select id="pl_type"><option value="dip">📉 몇 % 아래로 떨어지면 매수</option><option value="open">🔔 시초가 매수 (09:00)</option><option value="bull">🕯 n분봉 양봉이면 매수</option><option value="bear">🕯 n분봉 음봉이면 매수</option><option value="touch">🎯 시가(시작가)에 오면 매수</option><option value="hoga">📊 호가잔량 X배이면 매수</option></select>
  <div id="pl_hoga" class="grid2" style="display:none"><div><label>어느 쪽이 많을 때</label><select id="pl_hside"><option value="1">매도잔량이 X배 많을 때</option><option value="2">매수잔량이 X배 많을 때</option></select></div><div><label>배수 X</label><input id="pl_hmult" inputmode="decimal" value="${C.auto_hmult||3}"></div></div>
  <div id="pl_dip" class="grid2"><div><label>기준</label><select id="pl_basis"><option value="price">기준가 대비</option><option value="rate">전일 종가 대비 (등락률)</option></select></div><div><label>하락 % (예: 3)</label><input id="pl_pct" inputmode="decimal" value="3"></div>
-  <div id="pl_basebox"><label>기준가(원) · 기본=현재가</label><input id="pl_base" inputmode="numeric" value="${r.price?Math.round(r.price):''}"></div><div><label>매수 목표가</label><div id="pl_tg" style="padding:10px 0;font-weight:700">-</div></div></div>
+  <div id="pl_basebox"><label>기준가(원) · 기본=현재가</label><input id="pl_base" inputmode="numeric" value="${RP(r.price)}"></div><div><label>매수 목표가</label><div id="pl_tg" style="padding:10px 0;font-weight:700">-</div></div></div>
  <div id="pl_open" class="mu" style="display:none;margin-top:6px">평일 09:00 장 시작 직후 시장가로 매수합니다. 09:00 이후에 예약하면 <b>다음 거래일</b>에 실행됩니다.</div>
  <div id="pl_bull" class="grid2" style="display:none"><div><label>분봉</label>${minSel('pl_min',3)}</div><div><label id="pl_cntlb">양봉 연속 개수 (1=양봉 1개)</label><input id="pl_cnt" inputmode="numeric" value="1"></div>
   <div class="mu" style="grid-column:1/-1;margin-top:4px">예약한 뒤 새로 완성되는 봉부터 셉니다 (종가 &gt; 시가 = 양봉, 종가 &lt; 시가 = 음봉).</div></div>
  <div id="pl_touch" class="mu" style="display:none;margin-top:6px">오늘 <b>시가</b>를 키움에서 받아, 지금가가 시가보다 위면 시가까지 <b>내려올 때</b>, 아래면 <b>올라올 때</b> 시장가 매수합니다 (장 시작 후 예약).</div>
  <div class="grid2"><div><label>매수 금액(원)</label><input id="pl_amount" inputmode="numeric" value="${C.buy_amount}"></div><div></div></div>
- <div class="subbox"><label>🕯️ 매수 후 음봉 매도 (익절 +${C.take_profit}% / 손절 −${C.stop_loss}% 와 함께 적용)</label>
+ <div class="subbox"><label>🕯 매수 후 음봉 매도 (익절 +${C.take_profit}% / 손절 −${C.stop_loss}% 와 함께 적용)</label>
   <div class="grid2"><div><label>분봉 (끔=사용 안 함)</label>${minSel('pl_bear_min',C.bear_min||0,true)}</div><div><label>음봉 연속 개수</label><input id="pl_bear_cnt" inputmode="numeric" value="${C.bear_cnt||1}"></div></div></div>
  <div class="row" style="margin-top:10px"><button data-act="plAdd" data-code="${code}">${pr?'예약 바꾸기':'예약하기'}</button>${pr?`<button class="sec" data-act="plCancel" data-code="${code}">예약 취소</button>`:''}</div>
  <div class="row" style="margin-top:10px"><button class="sec" data-act="close">닫기</button></div>`);planUI();}
 function planUI(){const t=$('#pl_type');if(!t)return;const v=t.value;$('#pl_dip').style.display=v==='dip'?'':'none';$('#pl_open').style.display=v==='open'?'':'none';$('#pl_bull').style.display=(v==='bull'||v==='bear')?'':'none';$('#pl_touch').style.display=v==='touch'?'':'none';$('#pl_hoga').style.display=v==='hoga'?'':'none';$('#pl_cntlb').textContent=v==='bear'?'음봉 연속 개수 (1=음봉 1개)':'양봉 연속 개수 (1=양봉 1개)';
  const rb=$('#pl_basis').value==='rate';$('#pl_basebox').style.visibility=rb?'hidden':'';const pct=parseFloat($('#pl_pct').value)||0,base=parseFloat(($('#pl_base').value||'').replace(/,/g,''))||0;
- $('#pl_tg').textContent=rb?`등락률 −${pct}% 이하`:(base&&pct>0?f(Math.floor(base*(1-pct/100)))+'원 이하':'-');}
+ $('#pl_tg').textContent=rb?`등락률 −${pct}% 이하`:(base&&pct>0?M(US?Math.floor(base*(1-pct/100)*100)/100:Math.floor(base*(1-pct/100)))+' 이하':'-');}
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#sheet')&&String(e.target.id).startsWith('pl_'))planUI();});
 document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#sheet')&&String(e.target.id).startsWith('pl_'))planUI();});
 let sqT=null;
@@ -468,12 +522,12 @@ function posSheet(code){const p=held(code);if(!p){toast('보유 종목이 아닙
  <div><label>트레일링 (고점 대비 −%)</label><input id="p_trail_pct" inputmode="decimal" placeholder="기본 ${C.trail_pct||'끔'}" value="${v(c.trail_pct)}"></div><div></div>
  <div><label>🎯 익절가(원) 이상</label><input id="p_tp_price" inputmode="numeric" placeholder="없음" value="${v(c.tp_price)}"></div>
  <div><label>⛔ 손절가(원) 이하</label><input id="p_sl_price" inputmode="numeric" placeholder="없음" value="${v(c.sl_price)}"></div>
- <div><label>🕯️ 음봉 매도 분봉 (기본 ${C.bear_min>0?C.bear_min+'분':'끔'})</label><select id="p_bear_min"><option value="">기본값</option><option value="0" ${c.bear_min===0?'selected':''}>끔</option>${MINS.map(m=>`<option value="${m}" ${c.bear_min===m?'selected':''}>${m}분봉</option>`).join('')}</select></div>
- <div><label>🕯️ 음봉 연속 개수</label><input id="p_bear_cnt" inputmode="numeric" placeholder="기본 ${C.bear_cnt||1}" value="${v(c.bear_cnt)}"></div>
+ <div><label>🕯 음봉 매도 분봉 (기본 ${C.bear_min>0?C.bear_min+'분':'끔'})</label><select id="p_bear_min"><option value="">기본값</option><option value="0" ${c.bear_min===0?'selected':''}>끔</option>${MINS.map(m=>`<option value="${m}" ${c.bear_min===m?'selected':''}>${m}분봉</option>`).join('')}</select></div>
+ <div><label>🕯 음봉 연속 개수</label><input id="p_bear_cnt" inputmode="numeric" placeholder="기본 ${C.bear_cnt||1}" value="${v(c.bear_cnt)}"></div>
 </div>
  <div class="sw"><input type="checkbox" id="p_slc" ${p.eff.sl_confirm>0?'checked':''}><span>⏳ 손절 1분 확인 <span class="mu">(기본 ${C.sl_confirm>0?'켬':'끔'})</span><br><small class="mu">손절가 도달 1분 뒤 손절가보다 높으면 취소, 같거나 낮으면 매도</small></span></div>
  <div class="sw"><input type="checkbox" id="p_tpb" ${p.eff.tp_bear_min>0?'checked':''}><span>🎯 익절 후 음봉 매도 <span class="mu">(기본 ${C.tp_bear_min>0?C.tp_bear_min+'분봉':'끔'})</span> ${minSel('p_tpb_min',p.eff.tp_bear_min||C.tp_bear_min||3).replace('<select','<select style="width:auto;display:inline-block;padding:4px 6px;margin-left:4px"')}<br><small class="mu">익절가 도달 뒤 이 분봉에서 음봉이 나올 때만 매도</small></span></div>
- <div class="subbox"><label>🏭 프로그램 조건 매도 <span class="mu">(기본 ${C.prog_on>0?(C.prog_dir==1?'순매수':'순매도')+' '+(C.prog_min>0?C.prog_min+'분 ':'누적 ')+f(C.prog_qty)+'주 → '+['','매도','익절','손절'][C.prog_act||1]:'끔'})</span></label>
+ <div class="subbox kronly"><label>🏭 프로그램 조건 매도 <span class="mu">(기본 ${C.prog_on>0?(C.prog_dir==1?'순매수':'순매도')+' '+(C.prog_min>0?C.prog_min+'분 ':'누적 ')+f(C.prog_qty)+'주 → '+['','매도','익절','손절'][C.prog_act||1]:'끔'})</span></label>
   <div class="grid2"><div><select id="p_prog_on"><option value="">기본값</option><option value="1" ${c.prog_on===1?'selected':''}>켬</option><option value="0" ${c.prog_on===0?'selected':''}>끔</option></select></div>
   <div><select id="p_prog_dir"><option value="">방향 기본값</option><option value="2" ${c.prog_dir===2?'selected':''}>순매도일 때</option><option value="1" ${c.prog_dir===1?'selected':''}>순매수일 때</option></select></div>
   <div><input id="p_prog_min" inputmode="numeric" placeholder="기간(분) 기본 ${C.prog_min}" value="${c.prog_min!=null?c.prog_min:''}"></div>
@@ -485,7 +539,7 @@ function posSheet(code){const p=held(code);if(!p){toast('보유 종목이 아닙
   <div><select id="p_hoga_side"><option value="">기본값</option><option value="1" ${c.hoga_side===1?'selected':''}>매도잔량이 많을 때</option><option value="2" ${c.hoga_side===2?'selected':''}>매수잔량이 많을 때</option></select></div>
   <div><select id="p_hoga_act"><option value="">기본값</option><option value="1" ${c.hoga_act===1?'selected':''}>매도</option><option value="2" ${c.hoga_act===2?'selected':''}>익절 (수익일 때만)</option><option value="3" ${c.hoga_act===3?'selected':''}>손절 (손실일 때만)</option></select></div>
   <div class="mu" style="align-self:center">${esc(p.hoga||'호가 미수신')}</div></div></div>
- ${p.sl_wait>=0?`<div class="warnbox">⏳ 손절 확인 중 · ${p.sl_wait}초 후 ${f(p.sl_level)}원과 비교</div>`:''}${p.tp_armed?`<div class="warnbox" style="background:#16263f;color:#9cc2ff">🎯 익절 조건 도달 · ${p.eff.tp_bear_min}분봉 음봉 나오면 매도</div>`:''}
+ ${p.sl_wait>=0?`<div class="warnbox">⏳ 손절 확인 중 · ${p.sl_wait}초 후 ${M(p.sl_level)}과 비교</div>`:''}${p.tp_armed?`<div class="warnbox" style="background:#16263f;color:#9cc2ff">🎯 익절 조건 도달 · ${p.eff.tp_bear_min}분봉 음봉 나오면 매도</div>`:''}
  <div class="row" style="margin-top:12px"><button data-act="savePos" data-code="${code}">저장</button><button class="sec" data-act="resetPos" data-code="${code}">기본값으로</button></div>
  <div class="row" style="margin-top:8px"><button class="sec" data-act="posToDefault" data-code="${code}">⭐ 이 설정을 기본값으로 적용</button></div>
  <div class="mu" style="margin-top:4px">입력한 익절·손절·트레일링·음봉 값과, 기본값과 다르게 체크한 손절 1분 확인·익절 후 음봉을 매매 탭 기본값으로 저장합니다 (빈칸·‘기본값’은 그대로). 익절가/손절가(원)는 종목마다 달라 기본값에 넣지 않습니다.</div>
@@ -503,7 +557,7 @@ function stockSheet(code){const r=S.watch.find(x=>x.code===code)||{code,name:cod
  <div><label>급등락 시간창(분)</label><input id="k_surge_min" inputmode="decimal" placeholder="기본 ${a.surge_min}" value="${v(o.surge_min)}"></div>
  <div><label>🎯 목표가(원) 이상</label><input id="k_price_up" inputmode="numeric" placeholder="없음" value="${v(o.price_up)}"></div>
  <div><label>⛔ 손절가(원) 이하</label><input id="k_price_dn" inputmode="numeric" placeholder="없음" value="${v(o.price_dn)}"></div></div>
- <div class="mu" style="margin-top:6px">현재가 ${r.price?f(r.price)+'원 ('+sg(r.rate)+')':'-'}${r.entry_price?' · 편입가 '+f(r.entry_price)+'원':''}</div>
+ <div class="mu" style="margin-top:6px">현재가 ${r.price?M(r.price)+' ('+sg(r.rate)+')':'-'}${r.entry_price?' · 편입가 '+M(r.entry_price):''}</div>
  <div class="row" style="margin-top:14px"><button data-act="saveStock" data-code="${code}">저장</button><button class="sec" data-act="resetStock" data-code="${code}">기본값으로</button></div>
  <div class="row" style="margin-top:8px"><button class="sec" data-act="close">닫기</button>${r.manual?'':`<button class="sec" data-act="addWL" data-code="${code}">⭐ 관심 추가</button>`}<button class="red" data-act="del" data-code="${code}" data-g="">🗑 전체 삭제</button></div>`);}
 function ixSheet(code){const i=S.indices.find(x=>x.code===code);const o=S.index_alerts[code]||{};
@@ -557,7 +611,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   const r=await act('/api/plan/add',o);if(r&&r.ok)closeSheet();break;}
  case 'acView':{AC.v=b.dataset.v;document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));$('#acBal').style.display=AC.v==='bal'?'':'none';$('#acDay').style.display=AC.v==='day'?'':'none';acOpen();break;}
  case 'acBal':acLoadBal();break; case 'acDay':acLoadDay();break; case 'acDayRow':acDaySheet(code);break;
- case 'acRow':{if(held(code))posSheet(code);else location.href=`https://m.stock.naver.com/domestic/stock/${code}/total`;break;}
+ case 'acRow':{if(held(code))posSheet(code);else location.href=chartUrl(code);break;}
   case 'start':act('/api/start');break; case 'stop':act('/api/stop');break; case 'conds':act('/api/conditions');break;
  case 'saveSlots':{const sm=+$('#scanSel').value;if(sm!==S.scan_min)await api('/api/alerts',{scan_min:sm});act('/api/slots',{slots:readSlots()});break;}
  case 'startAsk':startSheet();break;
@@ -573,23 +627,23 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  case 'askYes':answer(true);break;
  case 'buyTg':b.classList.toggle('on');toast(b.classList.contains('on')?'💰 자동매수 켬 – 적용을 눌러 저장하세요':'자동매수 끔 – 적용을 눌러 저장하세요');break;
  case 'trToggle':{const on=!S.trade.enabled;if(on){const real=!S.trade.mock;if(!await ask(real?'⚠ 실전 계좌로 조건식 자동매수를 켭니다.\n실제 돈으로 주문이 나갑니다. 계속할까요?':'모의투자로 조건식 자동매수를 켤까요?',real?'실전 ON':'켜기'))break;}act('/api/trade/settings',{enabled:on});break;}
- case 'trSave':{const o={};['buy_amount','take_profit','stop_loss','trail_pct','max_buys','max_positions','max_loss','index_stop','index_sell','buy_start','buy_end','close_time','order_type','bear_min','bear_cnt','auto_mode','auto_pct','auto_min','auto_cnt','auto_wait','auto_hside','auto_hmult','hoga_mult','hoga_side','hoga_act','hoga_hold'].forEach(k=>o[k]=$('#tr_'+k).value.trim());o.bot_only=$('#tr_bot_only').checked;o.prog_on=$('#tr_prog_on').checked?1:0;['prog_dir','prog_min','prog_qty','prog_act'].forEach(k=>o[k]=$('#tr_'+k).value.trim());o.sl_confirm=$('#tr_sl_confirm').checked?1:0;o.tp_bear_min=$('#tr_tp_bear').checked?$('#tr_tp_bear_min').value:0;o.real_ok=$('#tr_real_ok').checked;
+ case 'trSave':{const o={};['buy_amount','take_profit','stop_loss','trail_pct','max_buys','max_positions','max_loss','index_stop','index_sell','buy_start','buy_end','close_time','order_type','bear_min','bear_cnt','auto_mode','auto_pct','auto_min','auto_cnt','auto_wait','auto_hside','auto_hmult','hoga_mult','hoga_side','hoga_act','hoga_hold'].forEach(k=>o[k]=$('#tr_'+k).value.trim());o.bot_only=$('#tr_bot_only').checked;o.prog_on=$('#tr_prog_on').checked?1:0;['prog_dir','prog_min','prog_qty','prog_act'].forEach(k=>o[k]=$('#tr_'+k).value.trim());o.sl_confirm=$('#tr_sl_confirm').checked?1:0;o.tp_bear_min=$('#tr_tp_bear').checked?$('#tr_tp_bear_min').value:0;o.real_ok=$('#tr_real_ok').checked;if(US){o.us_day=$('#tr_us_day').checked;o.us_slip=$('#tr_us_slip').value.trim();o.us_cancel_sec=$('#tr_us_cancel_sec').value.trim();}
    if(o.real_ok&&!S.trade_cfg.real_ok&&!await ask('실전 주문을 허용할까요?\n설정의 "모의투자 서버 사용"을 끄면 실제 계좌로 주문이 나갑니다.','허용'))break;
    const r=await act('/api/trade/settings',o);if(r&&r.ok)trFilled=false;break;}
  case 'trSell':{const p=S.trade.positions.find(x=>x.code===code);if(await ask(`${p?p.name:code} ${p?f(p.qty)+'주를 ':''}시장가로 매도할까요?`,'매도'))act('/api/trade/sell',{code});break;}
  case 'trSellAll':if(await ask('보유 종목 전체를 시장가로 매도할까요?','전체 매도'))act('/api/trade/sellall');break;
  case 'trResume':act('/api/trade/resume');break;
  case 'tradeSheet':tradeSheet(code);break;
- case 'ruleSheet':ruleSheet(b.dataset.ix||'001');break; case 'preset':applyPreset(b.dataset.p);break;
+ case 'ruleSheet':{let ix=b.dataset.ix||'001';if(US&&!S.indices.some(x=>x.code===ix))ix=(S.indices[0]||{}).code;ruleSheet(ix);break;} case 'preset':applyPreset(b.dataset.p);break;
  case 'ruleAdd':{const r={};['index','cond','value','minutes','action','scope','pct','code','name','amount'].forEach(k=>r[k]=gv('ru_'+k));
-   const txt=$('#ru_action').selectedOptions[0].text;if(r.action!=='halt_buy'&&r.action!=='resume_buy'&&!await ask(`${r.index==='001'?'코스피':'코스닥'} ${$('#ru_cond').selectedOptions[0].text.replace('N',r.value).replace('X',r.value)} → ${txt}${r.action==='buy'?' ('+r.code+' '+r.amount+'원)':''}\n이 규칙을 추가할까요?`,'추가'))break;
+   const txt=$('#ru_action').selectedOptions[0].text;if(r.action!=='halt_buy'&&r.action!=='resume_buy'&&!await ask(`${ixNm(r.index)} ${$('#ru_cond').selectedOptions[0].text.replace('N',r.value).replace('X',r.value)} → ${txt}${r.action==='buy'?' ('+r.code+' '+M(+r.amount)+')':''}\n이 규칙을 추가할까요?`,'추가'))break;
    const res=await act('/api/trade/ixrule',{op:'add',rule:r});if(res&&res.ok)closeSheet();break;}
  case 'ruleOp':{const op=b.dataset.op;if(op==='del'&&!await ask('이 규칙을 삭제할까요?','삭제'))break;act('/api/trade/ixrule',{op,rule:{id:b.dataset.id}});if(op!=='toggle')closeSheet();break;} case 'posSheet':posSheet(code);break;
  case 'doBuy':{const qty=gv('b_qty'),amount=gv('b_amount'),type=$('#b_type').value,price=gv('b_price'),manage=$('#b_manage').checked;const r=S.watch.find(x=>x.code===code);
-   const what=qty?qty+'주':f(+amount.replace(/,/g,''))+'원어치';if(!await ask(`${r?r.name:code} ${what}를 ${type==='market'?'시장가':f(+price.replace(/,/g,''))+'원 지정가'}로 매수할까요?`+(S.trade.mock?'':'\n⚠ 실전 계좌 주문입니다'),'매수'))break;
+   const what=qty?qty+'주':M(+amount.replace(/,/g,''))+'어치';if(!await ask(`${r?r.name:code} ${what}를 ${type==='market'?'시장가':M(+price.replace(/,/g,''))+' 지정가'}로 매수할까요?`+(S.trade.mock?'':'\n⚠ 실전 계좌 주문입니다'),'매수'))break;
    act('/api/trade/buy',{code,qty,amount,order_type:type,price,manage});break;}
  case 'doSell':case 'posSell':{const q=gv(a==='doSell'?'s_qty':'p_sellq');const p=held(code);if(!await ask(`${p?p.name:code} ${q?q+'주':'전량'}을 시장가로 매도할까요?`,'매도'))break;act('/api/trade/sell',{code,qty:q});break;}
- case 'addBuy':{const amount=gv('p_add');const p=held(code);if(!await ask(`${p?p.name:code} ${f(+amount.replace(/,/g,''))}원어치를 시장가로 추가 매수할까요?`,'추가 매수'))break;act('/api/trade/buy',{code,amount,order_type:'market',manage:true});break;}
+ case 'addBuy':{const amount=gv('p_add');const p=held(code);if(!await ask(`${p?p.name:code} ${M(+amount.replace(/,/g,''))}어치를 시장가로 추가 매수할까요?`,'추가 매수'))break;act('/api/trade/buy',{code,amount,order_type:'market',manage:true});break;}
  case 'savePos':{const s={auto:$('#p_auto').checked};['take_profit','stop_loss','trail_pct','tp_price','sl_price','bear_min','bear_cnt','sl_confirm','tp_bear_min','hoga_mult','hoga_side','hoga_act','prog_on','prog_dir','prog_min','prog_qty','prog_act'].forEach(k=>s[k]=pv(k));const r=await act('/api/trade/pos',{code,settings:s});if(r&&r.ok)closeSheet();break;}
  case 'posToDefault':{const K={take_profit:'익절 %',stop_loss:'손절 %',trail_pct:'트레일링 %',bear_min:'음봉 매도 분봉',bear_cnt:'음봉 개수',sl_confirm:'손절 1분 확인',tp_bear_min:'익절 후 음봉',hoga_mult:'호가 배수',hoga_side:'호가 방향',hoga_act:'호가 매도 방식',prog_on:'프로그램 매도',prog_dir:'프로그램 방향',prog_min:'프로그램 기간',prog_qty:'프로그램 수량',prog_act:'프로그램 매도 방식'};const o={},txt=[];
   for(const k in K){const v=pv(k);if(v===''||v==null)continue;o[k]=v;txt.push(K[k]+' '+(k==='sl_confirm'?(+v?'켬':'끔'):k==='tp_bear_min'||k==='bear_min'?(+v?v+'분봉':'끔'):v));}
@@ -598,7 +652,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   const r=await act('/api/trade/settings',o);if(!r||!r.ok)break;
   const s={auto:$('#p_auto').checked,tp_price:gv('p_tp_price'),sl_price:gv('p_sl_price')};await act('/api/trade/pos',{code,settings:s});trFilled=false;closeSheet();break;}
  case 'resetPos':{const r=await act('/api/trade/pos',{code,reset:true});if(r&&r.ok)closeSheet();break;} case 'trRefresh':act('/api/trade/refresh');break; case 'askNo':answer(false);break;
- case 'chart':{e.preventDefault();const ix=b.dataset.ix;location.href=ix?`https://m.stock.naver.com/domestic/index/${IXURL[ix]}/total`:`https://m.stock.naver.com/domestic/stock/${code}/total`;break;}
+ case 'chart':{e.preventDefault();const ix=b.dataset.ix;location.href=chartUrl(code,ix);break;}
  case 'stockSheet':stockSheet(code);break; case 'ixSheet':ixSheet(code);break; case 'close':closeSheet();break;
  case 'saveStock':{const s={mute:$('#k_mute').checked};['day_step','entry_step','surge_pct','surge_min','price_up','price_dn'].forEach(k=>s[k]=gv('k_'+k));const r=await act('/api/stock_alert',{code,settings:s});if(r&&r.ok)closeSheet();break;}
  case 'resetStock':{const r=await act('/api/stock_alert',{code,reset:true});if(r&&r.ok)closeSheet();break;}
@@ -611,11 +665,11 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  }});
 /* ───── 🏦 계좌현황 ───── */
 let AC={v:'bal',bal:null,day:null,busy:0,last:0};
-const won=n=>n==null?'-':(n<0?'-':'')+f(Math.abs(n));
+const won=n=>n==null?'-':(n<0?'-':'')+(US?'$'+f(Math.abs(n),2):f(Math.abs(n)));
 const pc=r=>r==null?'-':(r>0?'+':'')+Number(r).toFixed(2)+'%';
 const kv=(k,v,c)=>`<div><span>${k}</span><b class="${c||''}">${v}</b></div>`;
 function acTabOn(){return $('#t-acct').classList.contains('on');}
-function acOpen(){if(!$('#acDate').value){const d=new Date(Date.now()+9*3600e3);$('#acDate').value=d.toISOString().slice(0,10);}
+function acOpen(){if(!$('#acDate').value){if(US&&S&&S.mkt){const k=S.mkt.day;$('#acDate').value=k.slice(0,4)+'-'+k.slice(4,6)+'-'+k.slice(6);}else{const d=new Date(Date.now()+9*3600e3);$('#acDate').value=d.toISOString().slice(0,10);}}
  if(AC.v==='bal')acLoadBal();else acLoadDay();}
 async function acLoadBal(quiet){if(AC.busy&1)return;AC.busy|=1;try{const r=await api('/api/account/balance',{});
   if(r.ok){AC.bal=r.data;AC.err='';}else{AC.err=r.msg;if(!quiet)toast('⚠️ '+r.msg);}renderBal();}catch(e){}finally{AC.busy&=~1;AC.last=Date.now();}}
@@ -625,7 +679,7 @@ function renderBal(){const D=AC.bal;
  if(!D){$('#acBalSum').innerHTML=`<div class="empty">${esc(AC.err||'불러오는 중…')}</div>`;return;}
  const s=D.summary,dp=D.deposit||{};
  $('#acBalSum').innerHTML=`<div class="mu">총손익 <span class="badge ${D.mock?'live':'off'}">${D.mock?'모의투자':'실전'}</span>${AC.err?` <span class="badge off">⚠ ${esc(AC.err)}</span>`:''}</div>
-  <div class="big ${cls(s.pl)}">${won(s.pl)}원<small>${pc(s.rate)}</small></div>
+  <div class="big ${cls(s.pl)}">${won(s.pl)}${US?'':'원'}<small>${pc(s.rate)}</small></div>
   <div class="kv">${kv('총매입',won(s.pur))}${kv('총평가',won(s.eval))}${kv('실현손익',s.realized==null?'-':won(s.realized),cls(s.realized))}${kv('추정자산',won(s.asset))}${dp.d2!=null?kv('예수금(D+2)',won(dp.d2)):''}${dp.order!=null?kv('주문가능',won(dp.order)):''}</div>`;
  const rows=[...D.rows];const k=$('#acSort').value;
  rows.sort((a,b)=>k==='name'?a.name.localeCompare(b.name):k==='rate'?b.rate-a.rate:k==='eval'?b.eval-a.eval:b.pl-a.pl);
@@ -640,7 +694,7 @@ function renderBal(){const D=AC.bal;
 function renderDay(){const D=AC.day;if(!D)return;const s=D.summary;
  const ds=D.date.slice(0,4)+'.'+D.date.slice(4,6)+'.'+D.date.slice(6);
  $('#acDaySum').innerHTML=`<div class="mu">손익금액 · ${ds} ${D.kind==='all'?'매수+매도':'당일매도'}</div>
-  <div class="big ${cls(s.pl)}">${won(s.pl)}원<small>${pc(s.rate)}</small></div>
+  <div class="big ${cls(s.pl)}">${won(s.pl)}${US?'':'원'}<small>${pc(s.rate)}</small></div>
   <div class="kv">${kv('매도금액',won(s.sell))}${kv('매수금액',won(s.buy))}${kv('수수료+제세금',won(s.fee))}${kv('정산금액',won(s.settle),cls(s.settle))}</div>`;
  $('#acDayTb').innerHTML=D.rows.length?`<table class="atb"><colgroup><col style="width:40%"><col style="width:33%"><col style="width:27%"></colgroup>
   <tr><th>종목명</th><th>손익금액</th><th>수익률</th></tr>
@@ -648,7 +702,7 @@ function renderDay(){const D=AC.day;if(!D)return;const s=D.summary;
   <td><div class="${cls(r.pl)}">${won(r.pl)}</div><div class="q">${r.sell_amt?'매도 '+f(r.sell_amt):''}</div></td><td><div class="${cls(r.rate)}">${pc(r.rate)}</div></td></tr>`).join('')}</table>`:'<div class="empty">해당 일자의 매매 내역이 없습니다</div>';
  $('#acDayT').textContent=D.time+' 조회';}
 function acDaySheet(code){const r=AC.day&&AC.day.rows.find(x=>x.code===code);if(!r)return;
- openSheet(`<h3>${esc(r.name)} <span class="mu">${r.code}</span></h3><div class="acs"><div class="big ${cls(r.pl)}">${won(r.pl)}원<small>${pc(r.rate)}</small></div>
+ openSheet(`<h3>${esc(r.name)} <span class="mu">${r.code}</span></h3><div class="acs"><div class="big ${cls(r.pl)}">${won(r.pl)}${US?'':'원'}<small>${pc(r.rate)}</small></div>
  <div class="kv">${kv('매수평균가',f(r.buy_avg))}${kv('매수수량',f(r.buy_qty)+'주')}${kv('매도평균가',f(r.sell_avg))}${kv('매도수량',f(r.sell_qty)+'주')}${kv('매수금액',f(r.buy_amt))}${kv('매도금액',f(r.sell_amt))}${kv('수수료+제세금',f(r.fee))}</div></div>
  <div class="row" style="margin-top:14px"><button class="sec" data-act="chart" data-code="${r.code}">📈 차트</button><button class="sec" data-act="close">닫기</button></div>`);}
 $('#acSort').onchange=renderBal;$('#acKind').onchange=acLoadDay;$('#acDate').onchange=acLoadDay;
@@ -667,7 +721,7 @@ let ED=null;
 function storyEdit(id){const s=id?S.story.stories.find(x=>x.id===id):storyTemplate();if(!s)return;ED=JSON.parse(JSON.stringify(s));delete ED.step_text;delete ED.active;
  ED.steps.forEach(st=>{st.conds=st.conds.map(c=>Object.assign(defCond(c.t),c));if(st.qty_pct==null)st.qty_pct=100;if(st.timeout==null)st.timeout=0;if(st.amount==null)st.amount=0;});renderED();}
 const edA=(si,ci)=>`data-si="${si}"${ci!=null?` data-ci="${ci}"`:''}`;
-function condRow(si,ci,c,kind){const L=kind==='buy'?SBUY:SSELL;const A=edA(si,ci);
+function condRow(si,ci,c,kind){const L=(kind==='buy'?SBUY:SSELL).filter(x=>!US||x[0]!=='prog'||c.t==='prog');const A=edA(si,ci);
  const num=(k,w)=>`<input data-ed="${k}" ${A} value="${c[k]??''}" inputmode="decimal" style="width:${w||58}px">`;
  let h=`<div class="scond"><select data-ed="t" ${A}>${L.map(([v,l])=>`<option value="${v}" ${c.t===v?'selected':''}>${l}</option>`).join('')}</select>`;
  if(c.t==='dip'||c.t==='rise')h+=`<select data-ed="base" ${A}>${SBASE.map(([v,l])=>`<option value="${v}" ${c.base===v?'selected':''}>${l}</option>`).join('')}</select> 대비 ${c.t==='dip'?'−':'+'}${num('pct',52)}%`;
@@ -707,21 +761,21 @@ let stSig='';
 function renderStory(){const D=S.story;if(!D)return;const sig=JSON.stringify(D);if(sig===stSig)return;stSig=sig;
  $('#stList').innerHTML=D.stories.length?D.stories.map(x=>`<div class="storyrow"><div class="sh" style="display:flex;align-items:center;gap:8px"><input type="checkbox" data-act="storyToggle" data-id="${x.id}" ${x.enabled?'checked':''}><b>${esc(x.name)}</b>
   ${x.enabled?'<span class="badge live">켜짐</span>':'<span class="badge off">꺼짐</span>'}<span class="mu">진행 ${x.active}/${x.max_stocks}</span><span class="sp" style="flex:1"></span><button class="sec sm" data-act="storyEdit" data-id="${x.id}">수정</button></div>
-  <div class="mu" style="margin-top:3px">① 편입: ${x.slots.length?x.slots.map(esc).join(', '):'(직접 추가만)'} · 금액 ${f(x.amount)}원</div><ol start="2">${x.step_text.map(t=>`<li>${esc(t)}</li>`).join('')}</ol></div>`).join('')
+  <div class="mu" style="margin-top:3px">① 편입: ${x.slots.length?x.slots.map(esc).join(', '):'(직접 추가만)'} · 금액 ${M(x.amount)}</div><ol start="2">${x.step_text.map(t=>`<li>${esc(t)}</li>`).join('')}</ol></div>`).join('')
   :'<div class="empty">스토리가 없습니다 — ＋ 새 스토리 (기본 시나리오가 채워져 있어요)</div>';
  const I=D.inst;$('#stCnt').textContent=I.filter(x=>!x.done).length+'종목';
  $('#stInst').innerHTML=I.length?I.map(x=>`<div class="stinst"><div style="display:flex;align-items:center;gap:6px"><span class="link" data-act="chart" data-code="${x.code}"><b>${esc(x.name)}</b></span><span class="mu">${x.code} · ${esc(x.story)}</span><span class="sp" style="flex:1"></span>
   ${x.done?'<span class="badge off">완료</span>':`<button class="sec sm" data-act="storyStop" data-code="${x.code}">중단</button>`}</div>
   <div class="prog"><i style="width:${Math.min(100,(x.done?x.steps:x.step)/Math.max(1,x.steps)*100)}%"></i></div>
   <div class="mu">${esc(x.status)}</div>
-  <div style="margin-top:3px">${x.price?f(x.price)+'원':''} ${x.qty?`· 보유 ${f(x.qty)}주 · 평단 ${f(x.avg)} <b class="${cls(x.pnl)}">${sg(x.pnl)}</b>`:''} ${x.hoga?`<br><span class="mu">📊 ${esc(x.hoga)}</span>`:''}</div>
+  <div style="margin-top:3px">${x.price?M(x.price):''} ${x.qty?`· 보유 ${f(x.qty)}주 · 평단 ${f(x.avg)} <b class="${cls(x.pnl)}">${sg(x.pnl)}</b>`:''} ${x.hoga?`<br><span class="mu">📊 ${esc(x.hoga)}</span>`:''}</div>
   ${x.log.length?`<details><summary class="mu">기록 ${x.log.length}개</summary>${x.log.map(l=>`<div class="mu" style="font-size:12px">${esc(l)}</div>`).join('')}</details>`:''}</div>`).join('')
   :'<div class="empty">진행 중인 종목이 없습니다</div>';}
 
 /* ───── 🏭 프로그램매매 ───── */
 let PROG={},progAt=0;
 async function progFetch(){progAt=Date.now();try{const r=await api('/api/program',{n:30});if(r.ok)PROG=r.data||{};}catch(e){}}
-setInterval(()=>{if(!document.hidden&&S&&S.running&&Date.now()-progAt>55000)progFetch();},5000);
+setInterval(()=>{if(!US&&!document.hidden&&S&&S.running&&Date.now()-progAt>55000)progFetch();},5000);
 const qf=v=>(v>0?'+':v<0?'−':'')+f(Math.abs(v));
 function candleSvg(cs,W,H,opt){opt=opt||{};if(!cs||!cs.length)return '';const n=cs.length,pad=opt.axis?40:1,bw=(W-pad-2)/n;
  let lo=Math.min(...cs.map(c=>c[3])),hi=Math.max(...cs.map(c=>c[2]));const LN=(opt.lines||[]).filter(l=>l.pts&&l.pts.length);LN.forEach(l=>l.pts.forEach(p=>{lo=Math.min(lo,p[1]);hi=Math.max(hi,p[1]);}));if(opt.axis){lo=Math.min(lo,0);hi=Math.max(hi,0);}if(hi-lo<1){hi+=1;lo-=1;}
@@ -736,7 +790,7 @@ function candleSvg(cs,W,H,opt){opt=opt||{};if(!cs||!cs.length)return '';const n=
   const lx=XT(cs[cs.length-1][0]);d+=`H${lx.toFixed(1)}`;g+=`<path d="${d}" fill="none" stroke="${l.color}" stroke-width="2" ${l.dash?`stroke-dasharray="${l.dash}"`:''}/>`;
   P.forEach(p=>g+=`<circle cx="${XT(p[0])}" cy="${Y(p[1])}" r="2.5" fill="${l.color}"/>`);});
  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;}
-function progLine(code){const p=PROG[code];if(!p||p.net==null)return '';
+function progLine(code){if(US)return '';const p=PROG[code];if(!p||p.net==null)return '';
  return `<div class="l3" data-act="progSheet" data-code="${code}"><span>🏭</span><b class="${cls(p.net)}">${qf(p.net)}주</b>${p.d1!=null?`<span>1분 <span class="${cls(p.d1)}">${qf(p.d1)}</span></span>`:''}${p.d5!=null?`<span>5분 <span class="${cls(p.d5)}">${qf(p.d5)}</span></span>`:''}${candleSvg((p.candles||[]).slice(-20),72,22)}</div>`;}
 async function progSheet(code){const nm=(S.watch.find(x=>x.code===code)||{}).name||code;
  openSheet(`<h3>🏭 ${esc(nm)} 프로그램매매</h3><div id="pgBody" class="mu">불러오는 중…</div><div class="row" style="margin-top:10px"><button class="sec" data-act="progSheet" data-code="${code}">↻ 새로고침</button><button class="sec" data-act="close">닫기</button></div>`);
@@ -757,14 +811,14 @@ async function progSheet(code){const nm=(S.watch.find(x=>x.code===code)||{}).nam
 /* ───── ❓ 조건식 분석 ───── */
 async function condQ(name){openSheet(`<h3>❓ ${esc(name)}</h3><div id="cqBody" class="mu">분석 중…</div>`);
  try{const r=await api('/api/cond_analysis',{name});if(!r.ok){$('#cqBody').textContent=r.msg;return;}const D=r.data,mx=Math.max(1,...D.slots);
-  const lab=['9:00','','10:00','','11:00','','12:00','','13:00','','14:00','','15:00',''];
+  const sst=D.slot_start||540,smn=D.slot_min||30;const lab=D.slots.map((_,i)=>{const m=sst+i*smn;return smn<60&&i%2?'':(Math.floor(m/60)%24)+(smn<60?':00':'시');});
   $('#cqBody').innerHTML=`<div style="color:var(--tx)">
   <div class="warnbox" style="background:#16263f;color:#9cc2ff">키움 API는 조건식의 <b>이름</b>만 알려 주고 수식 내용은 주지 않습니다. 아래는 이 조건식이 <b>실제로 잡은 종목의 성적</b>입니다. 수식은 메모로 적어 둘 수 있어요.</div>
   <label>📝 조건식 메모 (영웅문 [0150]의 수식·설명을 적어 두세요)</label><textarea id="cqMemo" placeholder="예) A: 거래량 전일 대비 300% 이상 / B: 5일선 돌파 / C: 시가총액 500억 이상 → A and B and C">${esc(D.memo)}</textarea>
   <div class="row" style="margin-top:6px"><button class="sec" data-act="cqSave" data-name="${esc(name)}">메모 저장</button></div>
   <h2 style="margin-top:14px">📊 최근 ${D.hist_days}일 성적 <span class="mu">검출 ${f(D.total)}건</span></h2>
   <div class="kv" style="display:flex;flex-wrap:wrap;gap:4px 14px">검출가 대비 당일 종가 평균 <b class="${cls(D.avg_close)}">${sg(D.avg_close)}</b> · 상승 비율 <b>${D.up!=null?D.up.toFixed(0)+'%':'-'}</b> · 검출후 최고 평균 <b class="up">${sg(D.avg_max)}</b></div>
-  <div class="mu" style="margin-top:8px">검출 시각 분포 (30분 단위)</div><div class="qbar">${D.slots.map(v=>`<i style="height:${v/mx*100}%" title="${v}"></i>`).join('')}</div><div class="qlab">${lab.map(l=>`<span>${l}</span>`).join('')}</div>
+  <div class="mu" style="margin-top:8px">검출 시각 분포 (${smn<60?'30분 단위':'뉴욕시간 2시간 단위 · 20시=주간거래 시작'})</div><div class="qbar">${D.slots.map(v=>`<i style="height:${v/mx*100}%" title="${v}"></i>`).join('')}</div><div class="qlab">${lab.map(l=>`<span>${l}</span>`).join('')}</div>
   ${D.days.length?`<table class="atb" style="margin-top:10px"><tr><th>날짜</th><th>검출</th><th>종가 평균</th><th>상승</th><th>최고 평균</th></tr>${D.days.map(d=>`<tr><td>${d.day.slice(5)}</td><td>${d.count}</td><td class="${cls(d.avg_close)}">${sg(d.avg_close)}</td><td>${d.up!=null?d.up.toFixed(0)+'%':'-'}</td><td class="up">${sg(d.avg_max)}</td></tr>`).join('')}</table>`:'<div class="empty">아직 저장된 기록이 없습니다 (감시하는 동안 날짜별로 쌓입니다)</div>'}
   ${D.top.length?`<h2 style="margin-top:12px">🔁 자주 잡힌 종목</h2><div class="chips">${D.top.map(t=>`<span class="chip">${esc(t.name||t.code)} <b>${t.days}일</b></span>`).join('')}</div>`:''}
   ${D.today.length?`<h2 style="margin-top:12px">📅 오늘 검출 ${D.today.length}종목</h2><table class="atb"><tr><th>종목</th><th>첫 검출</th><th>검출시</th><th>검출후</th><th>최고</th></tr>${D.today.map(t=>`<tr><td>${esc(t.name)}</td><td>${esc(t.first)}</td><td class="${cls(t.r0)}">${sg(t.r0)}</td><td class="${cls(t.after)}">${sg(t.after)}</td><td class="up">${sg(t.max)}</td></tr>`).join('')}</table>`:''}
@@ -772,8 +826,9 @@ async function condQ(name){openSheet(`<h3>❓ ${esc(name)}</h3><div id="cqBody" 
  catch(e){$('#cqBody').textContent='분석 실패';}}
 
 /* ───── 버전 · 업데이트 내역 ───── */
-const UI_VER='3.9.2';
+const UI_VER='4.0.0';
 const RELEASES=[
+ {v:'4.0.0',d:'2026-12-22',items:['🇺🇸 미국주식용 앱 추가 (흰 화면 · 따로 설치 · 국내 앱과 동시 사용 가능)','미국: 키움 REST 미국주식 시세·주문·잔고·조건검색(영웅문Global) · 정규장 + 주간거래 매매','미국: 지수는 SPY·QQQ·DIA ETF로 대신 · 지정가(빠른지정가) 주문 · 안 잡힌 주문 자동 취소','국내 앱은 기능 변화 없음']},
  {v:'3.9.2',d:'2026-12-22',items:['🏭 프로그램매매 상세에 👤개인 · 🌏외국인 · 🏢기관 오늘 누적 순매수 추가','프로그램 1분 캔들 그래프에 개인·외국인·기관 순매수 선을 함께 그림']},
  {v:'3.9.1',d:'2026-12-22',items:['⭐ 관심종목에도 🏭 프로그램매매 현황 (누적 순매수 · 1분 · 5분 · 1분 캔들, 누르면 큰 차트)','빌드 도구(checkout · upload-artifact) 새 버전으로 — Node.js 20 경고 줄임']},
  {v:'3.9.0',d:'2026-12-22',items:['🏭 조건검색 종목의 프로그램매매 현황: 누적 순매수 수량 + 1분 캔들 (1분마다 갱신, 누르면 큰 차트)','매도조건에 프로그램 순매수/순매도 추가 (매매 탭 기본값 · 종목별 ⚙ · 스토리 조건)','❓ 조건식 분석: 조건식 탭 🔍 옆 ❓ — 최근 20일 성적 · 검출 시각 분포 · 자주 잡힌 종목 · 수식 메모','📅 조건검색 검출 기록을 날짜별로 저장, 최근 20일 분석 엑셀 (당일 종가 · 다음날 시가/종가 · 3일/5일 후 수익률)']},
@@ -782,7 +837,7 @@ const RELEASES=[
  {v:'3.6.1',d:'2026-11-25',items:['로그 탭 맨 위에 버전·업데이트일·업데이트 내역 표시','체크박스를 어느 폰에서나 잘 보이게 다시 그림','종목별 ⚙ 설정의 손절 1분 확인 · 익절 후 음봉 매도를 체크박스로 변경','앱을 업데이트하면 이전 화면이 남지 않도록 화면 캐시 비움']},
  {v:'3.6.0',d:'2026-11-25',items:['⏳ 손절 1분 확인: 손절가 도달 1분 뒤 손절가보다 높으면 취소, 같거나 낮으면 매도','🎯 익절 후 음봉 매도: 익절가 도달 뒤 n분봉 음봉이 나올 때만 매도','종목 ⚙ 설정에 ⭐ 이 설정을 기본값으로 적용 버튼']},
  {v:'3.5.0',d:'2026-11-24',items:['조건식 자동매수 방식 선택: 편입 즉시 / 편입가 대비 N% 하락 / n분봉 양봉·음봉 N개 / 시가(시작가) 도달','편입 종목은 🤖 자동 대기로 올라가고 시간이 지나면 만료','매수 예약에 음봉 매수 · 시가 도달 매수 추가']},
- {v:'3.4.0',d:'2026-11-24',items:['관심종목을 종목명·코드·초성으로 검색','🎯 매수 예약: 몇 % 하락 / 시초가 / n분봉 양봉 N개','🕯️ 음봉 매도: n분봉 음봉 N개 연속 시 매도']},
+ {v:'3.4.0',d:'2026-11-24',items:['관심종목을 종목명·코드·초성으로 검색','🎯 매수 예약: 몇 % 하락 / 시초가 / n분봉 양봉 N개','🕯 음봉 매도: n분봉 음봉 N개 연속 시 매도']},
  {v:'3.3.0',d:'2026-11-24',items:['🏦 계좌 탭: 국내잔고(총손익·종목별 평가) · 당일매매(손익·수수료·정산금액)']},
  {v:'3.2.0',d:'2026-11-23',items:['🏛 지수 연동 매매 규칙 (지수 등락에 따라 전체 매도 · 일부 매도 · 매수 · 매수 중단)']},
  {v:'3.1.0',d:'',items:['💰 매매 기능: 조건식 자동매수, 감시 종목 수동 매수·매도, 익절·손절·트레일링, 종목별 매도 설정','갤럭시 폴드5 전면·펼친 화면 맞춤']},

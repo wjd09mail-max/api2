@@ -71,13 +71,126 @@ public final class Account {
     }
 
     private static String today() {
+        if (Mkt.US) return Mkt.day();
         SimpleDateFormat f = new SimpleDateFormat("yyyyMMdd", Locale.KOREA);
         f.setTimeZone(Trader.KST);
         return f.format(new Date());
     }
 
+    static double d(Object o) {
+        String s = Json.s(o).trim().replace(",", "").replace("%", "");
+        if (s.isEmpty()) return 0;
+        try {
+            return Double.parseDouble(s.replace("+", ""));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    /** 미국 잔고: ust21070 잔고 + ust21110 예수금(USD) + ust21630 당일 실현손익 */
+    private Object[] usBalance() {
+        try {
+            Engine.Rest rest = restForQuery();
+            Map<String, Object> js = Trader.usBalance(rest);
+            if (!ok(js)) return new Object[]{false, "잔고 조회 실패: " + err(js)};
+            List<Object> rows = new ArrayList<>();
+            double sumPur = 0, sumEv = 0, sumPl = 0;
+            for (Object o : Json.arr(js.get("acnt_evlt_remn_indv_tot"))) {
+                Map<String, Object> m = Json.obj(o);
+                String code = Json.s(m.get("stk_cd"));
+                double qty = Math.abs(d(m.get("rmnd_qty")));
+                if (code.isEmpty() || qty <= 0) continue;
+                double avg = Math.abs(d(m.get("pur_pric"))), cur = Math.abs(d(m.get("cur_prc")));
+                double pur = Math.abs(d(m.get("pur_amt")));
+                if (pur == 0) pur = avg * qty;
+                double ev = Math.abs(d(m.get("evlt_amt")));
+                if (ev == 0) ev = cur * qty;
+                double pl = Json.s(m.get("evltv_prft")).isEmpty() ? ev - pur : d(m.get("evltv_prft"));
+                if (pl == 0 && ev != pur) pl = ev - pur;
+                double rate = pur > 0 ? pl * 100 / pur : 0;
+                sumPur += pur;
+                sumEv += ev;
+                sumPl += pl;
+                rows.add(Json.map("code", code, "name", Json.s(m.get("stk_nm")), "qty", qty, "avail", Math.abs(d(m.get("trde_able_qty"))),
+                        "avg", avg, "cur", cur, "pur", pur, "eval", ev, "pl", pl, "rate", rate, "weight", 0.0, "ex", Mkt.ex(code)));
+            }
+            double totPur = Math.abs(d(js.get("tot_prch_amt"))), totEv = Math.abs(d(js.get("tot_evlt_amt")));
+            double totPl = Json.s(js.get("tot_pl_amt")).trim().isEmpty() ? sumPl : d(js.get("tot_pl_amt"));
+            if (totPur == 0) totPur = sumPur;
+            if (totEv == 0) totEv = sumEv;
+            if (totPl == 0) totPl = totEv - totPur;
+            double totRate = totPur > 0 ? totPl * 100 / totPur : 0;
+            Map<String, Object> dep = Json.map();
+            double cash = 0;
+            try {
+                Map<String, Object> dd = rest.call("ust21110", "/api/us/acnt", Json.map());
+                if (ok(dd)) for (Object o : Json.arr(dd.get("result_list"))) {
+                    Map<String, Object> m = Json.obj(o);
+                    if (!"USD".equalsIgnoreCase(Json.s(m.get("crnc_code")).trim())) continue;
+                    cash = Math.abs(d(m.get("fc_entra")));
+                    dep.put("entr", cash);
+                    dep.put("order", Math.abs(d(m.get("fc_ord_alowa"))));
+                    dep.put("withdraw", Math.abs(d(m.get("fc_pymn_alowa"))));
+                }
+            } catch (Exception ignored) {
+            }
+            Object realized = null;
+            try {
+                Map<String, Object> dd = rest.call("ust21630", "/api/us/acnt", Json.map("stex_tp", "", "stk_cd", "", "fc_krw_tp", "0"));
+                if (ok(dd)) realized = d(dd.get("tot_tdy_pl_amt"));
+            } catch (Exception ignored) {
+            }
+            if (realized == null && js.containsKey("tdy_pl_amt")) realized = d(js.get("tdy_pl_amt"));
+            Map<String, Object> sum = Json.map("pur", totPur, "eval", totEv, "pl", totPl, "rate", totRate,
+                    "asset", totEv + cash, "realized", realized, "count", (double) rows.size(),
+                    "krw_eval", Math.abs(d(js.get("tot_evlt_amt_krw"))));
+            return new Object[]{true, "잔고 " + rows.size() + "종목",
+                    Json.map("summary", sum, "deposit", dep, "rows", rows, "time", Trader.hms(), "mock", cfg.bool("kiwoom", "mock"), "usd", true)};
+        } catch (Exception e) {
+            return new Object[]{false, "잔고 조회 오류: " + e.getMessage()};
+        }
+    }
+
+    /** 미국 당일매매 ust21610 */
+    private Object[] usDiary(String d, String kind) {
+        try {
+            Engine.Rest rest = restForQuery();
+            Map<String, Object> js = rest.call("ust21610", "/api/us/acnt", Json.map("base_dt", d, "qry_tp", "1", "fc_krw_tp", "0"));
+            if (!ok(js)) return new Object[]{false, "매매일지 조회 실패: " + err(js)};
+            List<Object> rows = new ArrayList<>();
+            double sSell = 0, sBuy = 0, sFee = 0, sPl = 0;
+            for (Object o : Json.arr(js.get("result_list"))) {
+                Map<String, Object> m = Json.obj(o);
+                String code = Engine.cleanCode(m.get("stk_cd")), name = Json.s(m.get("stk_nm")).trim();
+                if (code.isEmpty() && name.isEmpty()) continue;
+                double sa = Math.abs(d(m.get("tdy_sell_amt"))), ba = Math.abs(d(m.get("tdy_buy_amt"))), fee = Math.abs(d(m.get("cmsn_altx"))), pl = d(m.get("pl_amt"));
+                sSell += sa;
+                sBuy += ba;
+                sFee += fee;
+                sPl += pl;
+                rows.add(Json.map("code", code, "name", name.isEmpty() ? code : name,
+                        "buy_avg", Math.abs(d(m.get("tdy_avg_buy_uv"))), "buy_qty", Math.abs(d(m.get("tdy_buyq"))),
+                        "sell_avg", Math.abs(d(m.get("tdy_avg_sell_uv"))), "sell_qty", Math.abs(d(m.get("tdy_sellq"))),
+                        "buy_amt", ba, "sell_amt", sa, "fee", fee, "pl", pl, "rate", d(m.get("pl_rt"))));
+            }
+            double sell = js.containsKey("tot_sell_amt") ? Math.abs(d(js.get("tot_sell_amt"))) : sSell;
+            double buy = js.containsKey("tot_buy_amt") ? Math.abs(d(js.get("tot_buy_amt"))) : sBuy;
+            double fee = js.containsKey("tot_cmsn_altx") ? Math.abs(d(js.get("tot_cmsn_altx"))) : sFee;
+            double pl = js.containsKey("tot_pl_amt") ? d(js.get("tot_pl_amt")) : sPl;
+            double exct = js.containsKey("tot_exct_amt") ? d(js.get("tot_exct_amt")) : sell - buy - fee;
+            Map<String, Object> sum = Json.map("sell", sell, "buy", buy, "fee", fee, "pl", pl, "rate", d(js.get("tot_pl_rt")),
+                    "settle", exct, "count", (double) rows.size());
+            return new Object[]{true, "매매일지 " + rows.size() + "종목",
+                    Json.map("summary", sum, "rows", rows, "date", d, "kind", "all".equals(kind) ? "all" : "sell",
+                            "time", Trader.hms(), "mock", cfg.bool("kiwoom", "mock"), "usd", true)};
+        } catch (Exception e) {
+            return new Object[]{false, "매매일지 조회 오류: " + e.getMessage()};
+        }
+    }
+
     /** 국내잔고 */
     public Object[] balance() {
+        if (Mkt.US) return usBalance();
         try {
             Engine.Rest rest = restForQuery();
             Map<String, Object> js = rest.call("kt00018", "/api/dostk/acnt", Json.map("qry_tp", "1", "dmst_stex_tp", "KRX"));
@@ -157,6 +270,7 @@ public final class Account {
             String d = date == null ? "" : date.replace("-", "").trim();
             if (d.isEmpty()) d = today();
             if (!d.matches("\\d{8}")) return new Object[]{false, "날짜 형식이 올바르지 않습니다"};
+            if (Mkt.US) return usDiary(d, kind);
             Engine.Rest rest = restForQuery();
             Map<String, Object> js = rest.call("ka10170", "/api/dostk/acnt",
                     Json.map("base_dt", d, "ottks_tp", "all".equals(kind) ? "1" : "2", "ch_crd_tp", "0"));

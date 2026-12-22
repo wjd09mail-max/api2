@@ -63,14 +63,15 @@ public final class Reports {
         for (String code : codes) {
             if (n++ >= max) break;
             try {
-                Map<String, Object> js = rest.call("ka10001", "/api/dostk/stkinfo", Json.map("stk_cd", code));
+                Map<String, Object> js = Mkt.US ? rest.call("usa20100", "/api/us/mrkcond", Json.map("stex_tp", Mkt.ex(code), "stk_cd", code))
+                        : rest.call("ka10001", "/api/dostk/stkinfo", Json.map("stk_cd", code));
                 if (!"0".equals(Json.s(js.get("return_code")).trim())) continue;
                 Quote q = new Quote();
                 q.cur = Math.abs(Account.r(js.get("cur_prc")));
                 q.rate = Engine.fixRate(Account.r(js.get("flu_rt")));
                 q.high = Math.abs(Account.r(js.get("high_pric")));
                 q.low = Math.abs(Account.r(js.get("low_pric")));
-                q.base = Math.abs(Account.r(js.get("base_pric")));
+                q.base = Math.abs(Account.r(js.get(Mkt.US ? "base_close_pric" : "base_pric")));
                 if (q.base <= 0 && q.cur > 0) q.base = q.cur / (1 + q.rate / 100);
                 out.put(code, q);
             } catch (Exception ignored) {
@@ -226,7 +227,7 @@ public final class Reports {
             rows.add(new Object[0]);
             rows.add(new Object[]{"합계", rows.size() - 1 + "종목", null, null, null, null, null, new Xlsx.Won(tBuy, false), null, null,
                     new Xlsx.Won(tSell, false), new Xlsx.Won(tPl, true), dsum != null ? new Xlsx.Pct(Json.d(dsum.get("rate"), 0)) : null,
-                    new Xlsx.Won(tFee, false), null, null, dsum != null ? "정산금액 " + Engine.won(Json.d(dsum.get("settle"), 0)) + "원" : ""});
+                    new Xlsx.Won(tFee, false), null, null, dsum != null ? "정산금액 " + Mkt.money(Json.d(dsum.get("settle"), 0)) : ""});
             Xlsx x = new Xlsx();
             String title = "금일 거래내역 · " + today("yyyy-MM-dd HH:mm") + " 기준" + (diaryErr.isEmpty() ? "" : "  (키움 매매일지 조회 실패: " + diaryErr + ")");
             x.sheet("거래내역", title, new String[]{"검출 조건명", "종목명", "종목코드", "매수시간", "매도시간", "매수수량", "매수평균가", "매수금액",

@@ -25,7 +25,7 @@ import java.util.Map;
 
 /** 앱 본체: 설정 + 카카오 + 엔진 + 내장 웹서버(127.0.0.1) */
 public final class AppCore {
-    public static final String VERSION = "3.9.2";
+    public static final String VERSION = "4.0.0";
     public static final String BUILD_DATE = "2026-12-22";
     public final Store cfg;
     public final Kakao kakao;
@@ -271,8 +271,11 @@ public final class AppCore {
 
     private Object[] route(String method, String path, Map<String, String> q, Map<String, String> headers, String body) {
         if ("GET".equals(method)) {
-            if ("/".equals(path) || "/index.html".equals(path)) return new Object[]{200, HTML, page};
-            if (pages.containsKey(path.substring(1))) return new Object[]{200, HTML, pages.get(path.substring(1))};
+            if ("/".equals(path) || "/index.html".equals(path)) return new Object[]{200, HTML, Mkt.US ? page.replace("<body>", "<body class=\"light us\">") : page};
+            if (pages.containsKey(path.substring(1))) {
+                String pg = pages.get(path.substring(1));
+                return new Object[]{200, HTML, Mkt.US ? pg.replace("<body>", "<body class=\"light\">") : pg};
+            }
             if (path.startsWith("/api/report/")) {
                 String t = headers.get("x-pin");
                 if (t == null) t = q.get("t");
@@ -387,7 +390,9 @@ public final class AppCore {
             case "/api/trade/settings": {
                 String[] nums = {"buy_amount", "take_profit", "stop_loss", "trail_pct", "max_buys", "max_positions", "max_loss", "index_stop", "index_sell", "bear_min", "bear_cnt", "auto_pct", "auto_min", "auto_cnt", "auto_wait", "sl_confirm", "tp_bear_min",
                         "hoga_mult", "hoga_side", "hoga_act", "hoga_hold", "auto_hside", "auto_hmult",
-                        "prog_on", "prog_dir", "prog_min", "prog_qty", "prog_act"};
+                        "prog_on", "prog_dir", "prog_min", "prog_qty", "prog_act", "us_slip", "us_cancel_sec"};
+                if (b.containsKey("us_slip") && Json.d(Json.s(b.get("us_slip")), -1) > 5) return new Object[]{false, "지정가 여유는 0~5%"};
+                if (b.containsKey("us_cancel_sec") && Json.d(Json.s(b.get("us_cancel_sec")), -1) < 20) return new Object[]{false, "미체결 취소는 20초 이상"};
                 if (b.containsKey("prog_min") && Json.d(Json.s(b.get("prog_min")), -1) > 120) return new Object[]{false, "프로그램 기간은 0~120분 (0=오늘 누적)"};
                 if (b.containsKey("prog_qty") && Json.d(Json.s(b.get("prog_qty")).replace(",", ""), 0) < 1) return new Object[]{false, "프로그램 수량은 1주 이상"};
                 if (b.containsKey("hoga_mult")) {
@@ -419,7 +424,7 @@ public final class AppCore {
                     int bc = (int) Json.d(Json.s(b.get("bear_cnt")), -1);
                     if (bc < 1 || bc > 10) return new Object[]{false, "음봉 개수는 1~10"};
                 }
-                String[] bools = {"enabled", "real_ok", "bot_only"};
+                String[] bools = {"enabled", "real_ok", "bot_only", "us_day"};
                 String[] times = {"buy_start", "buy_end", "close_time"};
                 synchronized (cfg.lock) {
                     Map<String, Object> tr = cfg.sec("trade");
@@ -542,6 +547,7 @@ public final class AppCore {
                     all.addAll(engine.detectedCodes());
                     codes = new ArrayList<Object>(all);
                 }
+                if (Mkt.US) return new Object[]{true, "", Json.map("items", out, "us", true)};
                 boolean detail = Json.b(b.get("detail"));
                 for (Object o : codes) {
                     String c = Engine.cleanCode(o);
@@ -596,6 +602,7 @@ public final class AppCore {
             case "/api/watch/add": {
                 String code = Engine.cleanCode(b.get("code"));
                 if (code.isEmpty()) return new Object[]{false, "종목코드가 없습니다"};
+                if (Mkt.US && b.get("ex") != null) Mkt.learn(code, Json.s(b.get("ex")));
                 synchronized (cfg.lock) {
                     String wl = Json.s(cfg.data.get("watchlist")).trim();
                     if (!("," + wl.replace(" ", "") + ",").contains("," + code + ","))
@@ -732,6 +739,10 @@ public final class AppCore {
             s.put("watchlist", Json.s(cfg.data.get("watchlist")));
         }
         s.put("version", VERSION);
+        s.put("market", Mkt.US ? "US" : "KR");
+        s.put("mkt", Json.map("us", Mkt.US, "session", Mkt.session(), "session_name", Mkt.sessionName(Mkt.session()),
+                "local", Mkt.hhmm(), "kst", Mkt.kst(new Date()), "day", Mkt.day(),
+                "open_kst", Mkt.etToKst(Mkt.US ? Mkt.REG_ST : "09:00"), "day_kst", Mkt.US ? Mkt.etToKst(Mkt.DAY_ST) + "~" + Mkt.etToKst(Mkt.DAY_EN) : ""));
         s.put("build_date", BUILD_DATE);
         s.put("alerts", cfg.copy("alerts"));
         s.put("trade", trader.snapshot());
@@ -758,7 +769,7 @@ public final class AppCore {
 
     static String simplePage(String msg) {
         return "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-                + "<body style='font-family:sans-serif;padding:32px;line-height:1.6;background:#0f1420;color:#e8ecf4'>"
+                + "<body style='font-family:sans-serif;padding:32px;line-height:1.6;" + (Mkt.US ? "background:#f5f7fb;color:#1a2233" : "background:#0f1420;color:#e8ecf4") + "'>"
                 + "<p style='font-size:18px'>" + msg + "</p></body>";
     }
 }

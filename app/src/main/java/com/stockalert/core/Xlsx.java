@@ -87,6 +87,12 @@ public final class Xlsx {
     }
 
     // 스타일 번호: 0 기본, 1 머리글, 2 금액, 3 등락률, 4 제목, 5 손익금액(색), 6 숫자
+    private static String styles() {
+        if (!Mkt.US) return STYLES;
+        return STYLES.replace("formatCode=\"[Red]+#,##0;[Blue]-#,##0;0\"", "formatCode=\"[Red]+#,##0.00;[Blue]-#,##0.00;0.00\"")
+                .replace("<cellXfs count=\"7\">", "<cellXfs count=\"7\">").replace("<xf numFmtId=\"3\" ", "<xf numFmtId=\"4\" ");
+    }
+
     private static final String STYLES = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
             + "<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">"
             + "<numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"[Red]+0.00;[Blue]-0.00;0.00\"/>"
@@ -142,7 +148,7 @@ public final class Xlsx {
                         d = Math.round(((Pct) v).v * 100) / 100.0;
                         st = 3;
                     } else if (v instanceof Won) {
-                        d = Math.round(((Won) v).v);
+                        d = Mkt.US ? Math.round(((Won) v).v * 100) / 100.0 : Math.round(((Won) v).v);
                         st = ((Won) v).colored ? 5 : 2;
                     } else {
                         d = ((Number) v).doubleValue();
@@ -210,7 +216,7 @@ public final class Xlsx {
                     + "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>");
             put(z, "xl/workbook.xml", wb.toString());
             put(z, "xl/_rels/workbook.xml.rels", rel.toString());
-            put(z, "xl/styles.xml", STYLES);
+            put(z, "xl/styles.xml", styles());
             for (int i = 0; i < sheets.size(); i++) put(z, "xl/worksheets/sheet" + (i + 1) + ".xml", sheetXml(sheets.get(i)));
         }
         return bo.toByteArray();

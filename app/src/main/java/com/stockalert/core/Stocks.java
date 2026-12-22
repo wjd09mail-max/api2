@@ -21,7 +21,7 @@ public final class Stocks {
     private static final char[] CHO = {'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'};
 
     static final class Item {
-        String code, name, market, key, cho;
+        String code, name, market, key, cho, ename = "", ekey = "", ex = "";
     }
 
     private final Store cfg;
@@ -62,6 +62,8 @@ public final class Stocks {
         for (Item it : list) {
             it.key = norm(it.name);
             it.cho = cho(it.key);
+            it.ekey = norm(it.ename);
+            if (Mkt.US && !it.ex.isEmpty()) Mkt.learn(it.code, it.ex);
         }
         items = list;
         loadedAt = at;
@@ -79,6 +81,8 @@ public final class Stocks {
                 it.code = Json.s(a.get(0));
                 it.name = Json.s(a.get(1));
                 it.market = a.size() > 2 ? Json.s(a.get(2)) : "";
+                it.ename = a.size() > 3 ? Json.s(a.get(3)) : "";
+                it.ex = a.size() > 4 ? Json.s(a.get(4)) : "";
                 list.add(it);
             }
             set(list, (long) Json.d(m.get("at"), 0));
@@ -105,7 +109,27 @@ public final class Stocks {
         try {
             Engine.Rest rest = acc.restForQuery();
             List<Item> list = new ArrayList<>();
-            String[][] mk = {{"0", "코스피"}, {"10", "코스닥"}};
+            if (Mkt.US) {
+                Map<String, Object> r = rest.callAll("usa10099", "/api/us/stkinfo", Json.map("stex_tp", "%"), "list", 4);
+                if (!"0".equals(Json.s(r.get("return_code")).trim())) {
+                    String msg = Json.s(r.get("return_msg"));
+                    throw new Exception(msg.isEmpty() ? "응답 없음" : msg);
+                }
+                for (Object o : Json.arr(r.get("list"))) {
+                    Map<String, Object> x = Json.obj(o);
+                    Item it = new Item();
+                    it.code = Engine.cleanCode(x.get("stk_cd"));
+                    it.name = Json.s(x.get("stk_nm")).trim();
+                    it.ename = Json.s(x.get("stk_enm")).trim();
+                    it.ex = Json.s(x.get("stex_tp")).trim();
+                    String mg = Json.s(x.get("mkgb")).trim();
+                    it.market = mg.isEmpty() ? Mkt.exName(it.ex) : mg;
+                    if ("Y".equalsIgnoreCase(Json.s(x.get("isEtf")).trim())) it.market += " ETF";
+                    if (it.name.isEmpty()) it.name = it.ename.isEmpty() ? it.code : it.ename;
+                    if (!it.code.isEmpty()) list.add(it);
+                }
+            }
+            String[][] mk = Mkt.US ? new String[0][] : new String[][]{{"0", "코스피"}, {"10", "코스닥"}};
             for (String[] m : mk) {
                 Map<String, Object> r = rest.callAll("ka10099", "/api/dostk/stkinfo", Json.map("mrkt_tp", m[0]), "list", 20);
                 if (!"0".equals(Json.s(r.get("return_code")).trim())) {
@@ -133,6 +157,10 @@ public final class Stocks {
                 a.add(it.code);
                 a.add(it.name);
                 a.add(it.market);
+                if (Mkt.US) {
+                    a.add(it.ename);
+                    a.add(it.ex);
+                }
                 rows.add(a);
             }
             if (file != null) {
@@ -161,7 +189,7 @@ public final class Stocks {
         if (all.isEmpty()) {
             // 목록을 못 받았으면 6자리 코드만 처리
             String code = Engine.cleanCode(q);
-            if (code.length() == 6) {
+            if (Mkt.US ? code.matches("[A-Z][A-Z0-9.\\-/]{0,9}") : code.length() == 6) {
                 out.add(Json.map("code", code, "name", eng.nameOf(code), "market", ""));
                 return new Object[]{true, "종목 목록 없음 — 코드로만 검색", Json.map("rows", out)};
             }
@@ -170,9 +198,10 @@ public final class Stocks {
         boolean ch = allCho(q);
         List<Item> exact = new ArrayList<>(), pre = new ArrayList<>(), mid = new ArrayList<>();
         for (Item it : all) {
-            if (it.code.equals(q) || it.key.equals(q)) exact.add(it);
-            else if (it.code.startsWith(q) || it.key.startsWith(q) || (ch && it.cho.startsWith(q))) pre.add(it);
-            else if (it.key.contains(q) || (ch && it.cho.contains(q))) mid.add(it);
+            String lc = it.code.toLowerCase(Locale.ROOT);
+            if (lc.equals(q) || it.key.equals(q) || (!it.ekey.isEmpty() && it.ekey.equals(q))) exact.add(it);
+            else if (lc.startsWith(q) || it.key.startsWith(q) || (ch && it.cho.startsWith(q)) || (!it.ekey.isEmpty() && it.ekey.startsWith(q))) pre.add(it);
+            else if (it.key.contains(q) || (ch && it.cho.contains(q)) || (q.length() >= 3 && it.ekey.contains(q))) mid.add(it);
         }
         java.util.Comparator<Item> byLen = (a, b) -> a.name.length() != b.name.length() ? a.name.length() - b.name.length() : a.name.compareTo(b.name);
         pre.sort(byLen);
@@ -182,7 +211,7 @@ public final class Stocks {
         res.addAll(mid);
         for (int i = 0; i < res.size() && i < 30; i++) {
             Item it = res.get(i);
-            out.add(Json.map("code", it.code, "name", it.name, "market", it.market));
+            out.add(Json.map("code", it.code, "name", it.name, "market", it.market, "ename", it.ename, "ex", it.ex));
         }
         return new Object[]{true, res.size() + "건", Json.map("rows", out, "total", (double) res.size())};
     }

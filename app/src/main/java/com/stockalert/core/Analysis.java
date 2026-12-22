@@ -36,7 +36,7 @@ public final class Analysis {
             String ts = Json.s(x.get("cntr_tm")).trim();
             if (ts.isEmpty()) ts = Json.s(x.get("dt")).trim();
             if (ts.length() == 8) ts += "153000";
-            long t = Candles.parse(ts);
+            long t = Mkt.US ? Candles.parse(ts, Candles.US_BAR_TZ == null ? Mkt.ET : Candles.US_BAR_TZ) : Candles.parse(ts);
             double v = Math.abs(Account.r(x.get("cur_prc")));
             if (t > 0 && v > 0) m.put(t, v);
         }
@@ -53,7 +53,8 @@ public final class Analysis {
         TreeMap<Long, Double> m = new TreeMap<>();
         try {
             Engine.Rest rest = acc.restForQuery();
-            Map<String, Object> r = rest.call(api, "/api/dostk/chart", body);
+            Map<String, Object> r = Mkt.US ? Candles.usMin(rest, Json.s(body.get("stk_cd")), (int) Json.d(body.get("tic_scope"), 1))
+                    : rest.call(api, "/api/dostk/chart", body);
             if ("0".equals(Json.s(r.get("return_code")).trim())) {
                 List<Object> raw = null;
                 for (String k : listKeys) if (r.get(k) instanceof List) raw = Json.arr(r.get(k));
@@ -76,7 +77,8 @@ public final class Analysis {
 
     public Object[] build(int tic) {
         if (!Candles.validScope(tic)) tic = 1;
-        long now = System.currentTimeMillis(), open = Candles.todayAt(9, 0);
+        long now = System.currentTimeMillis(), open = Mkt.US ? Candles.todayAt(9, 30) : Candles.todayAt(9, 0);
+        if (Mkt.US && now < open) open -= 86400_000L;
         List<Map<String, Object>> items = new ArrayList<>();
         Map<String, Map<String, Object>> byCode = new LinkedHashMap<>();
         for (Map<String, Object> r : tr.tradeRecords()) {
@@ -93,14 +95,16 @@ public final class Analysis {
         }
         Map<String, TreeMap<Long, Double>> ix = new HashMap<>();
         Map<String, String> ixSrc = new HashMap<>();
-        for (String[] k : new String[][]{{"001", "코스피"}, {"101", "코스닥"}}) {
-            TreeMap<Long, Double> s = fetch("ix|" + k[0] + "|" + tic, "ka20005", Json.map("inds_cd", k[0], "tic_scope", String.valueOf(tic)),
+        String[][] ixs = Mkt.US ? new String[][]{{"SPY", "S&P500"}, {"QQQ", "나스닥100"}} : new String[][]{{"001", "코스피"}, {"101", "코스닥"}};
+        for (String[] k : ixs) {
+            TreeMap<Long, Double> s = Mkt.US ? fetch("ix|" + k[0] + "|" + tic, "usa06011", Json.map("stk_cd", k[0], "tic_scope", String.valueOf(tic)), new String[]{"result_list"})
+                    : fetch("ix|" + k[0] + "|" + tic, "ka20005", Json.map("inds_cd", k[0], "tic_scope", String.valueOf(tic)),
                     new String[]{"inds_min_pole_qry", "inds_dt_pole_qry"});
             boolean today = !s.isEmpty() && s.lastKey() >= open - 3600_000L;
             if (!today) {
                 s = eng.indexHistory(k[0]);
                 ixSrc.put(k[0], s.isEmpty() ? "없음" : "앱 실시간 기록");
-            } else ixSrc.put(k[0], "키움 지수분봉");
+            } else ixSrc.put(k[0], Mkt.US ? "키움 " + k[0] + " 분봉" : "키움 지수분봉");
             ix.put(k[0], s);
         }
         int n = 0;
@@ -115,7 +119,8 @@ public final class Analysis {
             double buyPx = Json.d(r.get("avg"), 0);
             if (buyPx <= 0) buyPx = Json.d(r.get("ref"), 0);
             String mk = stocks.marketOf(code);
-            String ixCode = "코스닥".equals(mk) ? "101" : "001";
+            String ixCode = Mkt.US ? ("ND".equals(Mkt.ex(code)) ? "QQQ" : "SPY") : "코스닥".equals(mk) ? "101" : "001";
+            if (Mkt.US && mk.isEmpty()) mk = Mkt.exName(Mkt.ex(code));
             TreeMap<Long, Double> st = fetch("st|" + code + "|" + tic, "ka10080",
                     Json.map("stk_cd", code, "tic_scope", String.valueOf(tic), "upd_stkpc_tp", "1"), new String[]{"stk_min_pole_chart_qry"});
             TreeMap<Long, Double> is = ix.get(ixCode);
@@ -153,7 +158,7 @@ public final class Analysis {
                 if (v != null && buyPx > 0) sellS = (v / buyPx - 1) * 100;
                 if (w != null && ib != null && ib > 0) sellI = (w / ib - 1) * 100;
             }
-            items.add(Json.map("code", code, "name", name, "market", mk.isEmpty() ? "코스피?" : mk, "ix", ixCode,
+            items.add(Json.map("code", code, "name", name, "market", mk.isEmpty() ? (Mkt.US ? "" : "코스피?") : mk, "ix", ixCode,
                     "cond", Json.s(r.get("cond")), "buy_t", Reports.hms(buyMs), "sell_t", sellMs > 0 ? Reports.hms(sellMs) : "",
                     "held", held, "carry", Json.b(r.get("carry")), "buy_px", buyPx,
                     "stock", sp, "index", ip, "sell_x", sellMs > 0 && !held ? (sellMs - buyMs) / 60_000.0 : -1.0,
@@ -161,7 +166,13 @@ public final class Analysis {
                     "sell_s", sellS, "sell_i", sellI, "bars", (double) (sp.size() - 1)));
         }
         return new Object[]{true, items.size() + "종목", Json.map("items", items, "tic", (double) tic, "time", Trader.hms(),
-                "ix_src", ixSrc, "date", Trader.fmt("yyyy-MM-dd"))};
+                "ix_src", ixSrc, "date", Trader.fmt("yyyy-MM-dd"), "us", Mkt.US, "ix_names", ixNames(ixs))};
+    }
+
+    private static Map<String, Object> ixNames(String[][] ixs) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        for (String[] k : ixs) m.put(k[0], k[1]);
+        return m;
     }
 
     private static List<Object> pt(double x, double y) {

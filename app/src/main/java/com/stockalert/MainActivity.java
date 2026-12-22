@@ -37,10 +37,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(0xFF0E131D);
-        getWindow().setNavigationBarColor(0xFF121A28);
+        com.stockalert.core.Mkt.US = getPackageName().endsWith(".us");
+        boolean light = com.stockalert.core.Mkt.US;        // 미국 앱은 흰 화면
+        getWindow().setStatusBarColor(light ? 0xFFFFFFFF : 0xFF0E131D);
+        getWindow().setNavigationBarColor(light ? 0xFFFFFFFF : 0xFF121A28);
+        if (light) getWindow().getDecorView().setSystemUiVisibility(android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                | (Build.VERSION.SDK_INT >= 26 ? android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0));
         web = new WebView(this);
-        web.setBackgroundColor(0xFF0E131D);
+        web.setBackgroundColor(light ? 0xFFF4F6FA : 0xFF0E131D);
         setContentView(web);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -130,13 +134,13 @@ public class MainActivity extends Activity {
                     ContentValues v = new ContentValues();
                     v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                     v.put(MediaStore.MediaColumns.MIME_TYPE, AppCore.XLSX_MIME);
-                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/StockAlert");
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + (com.stockalert.core.Mkt.US ? "/StockAlertUS" : "/StockAlert"));
                     uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                     if (uri == null) throw new Exception("저장 위치를 만들 수 없습니다");
                     try (java.io.OutputStream o = getContentResolver().openOutputStream(uri)) {
                         o.write(data);
                     }
-                    where = "다운로드/StockAlert/" + name;
+                    where = (com.stockalert.core.Mkt.US ? "다운로드/StockAlertUS/" : "다운로드/StockAlert/") + name;
                 } else {
                     java.io.File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
                     java.io.File f = new java.io.File(dir, name);

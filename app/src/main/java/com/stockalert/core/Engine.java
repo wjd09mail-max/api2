@@ -28,7 +28,7 @@ public final class Engine {
     static String WS_REAL = "wss://api.kiwoom.com:10000/api/dostk/websocket";
     static String WS_MOCK = "wss://mockapi.kiwoom.com:10000/api/dostk/websocket";
     static String REST_OVERRIDE = null, WS_OVERRIDE = null;
-    static final String[][] INDEXES = {{"001", "코스피"}, {"101", "코스닥"}};
+    static String[][] INDEXES = Mkt.indexes();
     public static final String MANUAL = "__manual__";
 
     public static void setOverrides(String rest, String ws) {
@@ -54,7 +54,8 @@ public final class Engine {
             this.appkey = appkey;
             this.secretkey = secretkey;
             base = REST_OVERRIDE != null ? REST_OVERRIDE : (mock ? REST_MOCK : REST_REAL);
-            wsUrl = WS_OVERRIDE != null ? WS_OVERRIDE : (mock ? WS_MOCK : WS_REAL);
+            String w0 = WS_OVERRIDE != null ? WS_OVERRIDE : (mock ? WS_MOCK : WS_REAL);
+            wsUrl = w0.replace("/api/dostk/websocket", Mkt.wsPath());
         }
 
         String getToken(boolean force) throws Exception {
@@ -130,13 +131,36 @@ public final class Engine {
 
         /** [이름, 현재가, 등락률] */
         Object[] stockInfo(String code) throws Exception {
+            if (Mkt.US) return usInfo(code);
             Map<String, Object> js = call("ka10001", "/api/dostk/stkinfo", Json.map("stk_cd", code));
             return new Object[]{Json.s(js.get("stk_nm")).trim(), Math.abs(Json.d(js.get("cur_prc"), 0)), fixRate(Json.d(js.get("flu_rt"), 0)),
                     Math.abs(Json.d(js.get("open_pric"), 0))};
         }
 
+        /** 미국 현재가 usa20100 — 거래소를 모르면 ND→NY→NA 순으로 찾아봄 */
+        Object[] usInfo(String code) throws Exception {
+            String[] tries = Mkt.knows(code) ? new String[]{Mkt.ex(code)} : new String[]{"ND", "NY", "NA"};
+            Map<String, Object> js = new HashMap<>();
+            for (String ex : tries) {
+                js = call("usa20100", "/api/us/mrkcond", Json.map("stex_tp", ex, "stk_cd", code));
+                if ("0".equals(Json.s(js.get("return_code")).trim()) && Math.abs(Json.d(js.get("cur_prc"), 0)) > 0) {
+                    Mkt.learn(code, ex);
+                    break;
+                }
+            }
+            String nm = Json.s(js.get("stk_nm")).trim();
+            if (nm.isEmpty()) nm = Json.s(js.get("stk_enm")).trim();
+            return new Object[]{nm, Math.abs(Json.d(js.get("cur_prc"), 0)), Json.d(js.get("flu_rt"), 0),
+                    Math.abs(Json.d(js.get("open_pric"), 0))};
+        }
+
         /** 업종 현재가 [현재가, 등락률] (실패 시 null) */
         double[] indexInfo(String code) throws Exception {
+            if (Mkt.US) {
+                Object[] o = usInfo(code);
+                double p0 = (Double) o[1];
+                return p0 > 0 ? new double[]{p0, (Double) o[2]} : null;
+            }
             Map<String, Object> js = call("ka20001", "/api/dostk/sect",
                     Json.map("mrkt_tp", "101".equals(code) ? "1" : "0", "inds_cd", code));
             double p = Math.abs(Json.d(js.get("cur_prc"), 0));
@@ -329,12 +353,12 @@ public final class Engine {
         }
         if (!add.isEmpty()) {
             send(Json.map("trnm", "REG", "grp_no", "4", "refresh", "1",
-                    "data", Collections.singletonList(Json.map("item", new ArrayList<Object>(add), "type", Collections.singletonList("0D")))));
+                    "data", Collections.singletonList(Json.map("item", Mkt.items(add), "type", Collections.singletonList(Mkt.realOut("0D"))))));
             Logx.add("호가잔량 실시간 등록: " + String.join(",", add), "debug");
         }
         if (!del.isEmpty()) {
             send(Json.map("trnm", "REMOVE", "grp_no", "4",
-                    "data", Collections.singletonList(Json.map("item", new ArrayList<Object>(del), "type", Collections.singletonList("0D")))));
+                    "data", Collections.singletonList(Json.map("item", Mkt.items(del), "type", Collections.singletonList(Mkt.realOut("0D"))))));
             for (String c : del) hoga.remove(c);
         }
         // 실시간이 안 오는 종목은 REST(ka10004)로 보충 (5초마다 최대 3종목)
@@ -349,7 +373,8 @@ public final class Engine {
             if (h != null && now - h.at < 8000) continue;
             if (n++ >= 3) break;
             try {
-                Map<String, Object> js = r.call("ka10004", "/api/dostk/mrkcond", Json.map("stk_cd", c));
+                Map<String, Object> js = Mkt.US ? r.call("usa20101", "/api/us/mrkcond", Json.map("stex_tp", Mkt.ex(c), "stk_cd", c))
+                        : r.call("ka10004", "/api/dostk/mrkcond", Json.map("stk_cd", c));
                 if (!"0".equals(Json.s(js.get("return_code")).trim())) continue;
                 double a = Math.abs(Json.d(Json.s(js.get("tot_sel_req")).replace("+", "").trim(), -1));
                 double b = Math.abs(Json.d(Json.s(js.get("tot_buy_req")).replace("+", "").trim(), -1));
@@ -467,11 +492,12 @@ public final class Engine {
 
     // ───────── 유틸 ─────────
     static String today() {
-        return new SimpleDateFormat("yyyyMMdd", Locale.KOREA).format(new Date());
+        return Mkt.day();
     }
 
     static String cleanCode(Object o) {
         String c = Json.s(o).trim();
+        if (Mkt.US) return c.toUpperCase(Locale.ROOT);
         int u = c.indexOf('_');
         if (u >= 0) c = c.substring(0, u);
         if (c.length() == 7 && "AJQ".indexOf(c.charAt(0)) >= 0) c = c.substring(1);
@@ -479,7 +505,7 @@ public final class Engine {
     }
 
     static String won(double p) {
-        return Math.abs(p) >= 100 ? String.format(Locale.KOREA, "%,.0f", p) : String.format(Locale.KOREA, "%,.2f", p);
+        return Mkt.px(p);
     }
 
     static String pct(double r) {
@@ -492,6 +518,7 @@ public final class Engine {
 
     /** 국내 주식 등락률은 ±30% 이내. 범위를 벗어나면 100배 값으로 보고 보정 */
     static double fixRate(double r) {
+        if (Mkt.US) return r;
         return Math.abs(r) > 30.5 ? r / 100.0 : r;
     }
 
@@ -680,7 +707,7 @@ public final class Engine {
                 Logx.add("해석 불가 메시지: " + clip(msg, 200), "debug");
                 continue;
             }
-            String tr = Json.s(js.get("trnm"));
+            String tr = Mkt.trIn(Json.s(js.get("trnm")));
             String rcode = Json.s(js.get("return_code"));
             switch (tr) {
                 case "PING":
@@ -730,10 +757,10 @@ public final class Engine {
     }
 
     private void afterLogin() {
-        List<Object> items = new ArrayList<>();
-        for (String[] ix : INDEXES) items.add(ix[0]);
+        List<String> ixc = new ArrayList<>();
+        for (String[] ix : INDEXES) ixc.add(ix[0]);
         send(Json.map("trnm", "REG", "grp_no", "2", "refresh", "1",
-                "data", Collections.singletonList(Json.map("item", items, "type", Collections.singletonList("0J")))));
+                "data", Collections.singletonList(Json.map("item", Mkt.items(ixc), "type", Collections.singletonList(Mkt.US ? "FE" : "0J")))));
         for (String[] ix : INDEXES) infoQ.offer(new String[]{"IX:" + ix[0], null});
         applyWatchlist();
         List<String> codes;
@@ -741,12 +768,12 @@ public final class Engine {
             codes = new ArrayList<>(watch.keySet());
         }
         reg(codes);
-        send(Json.map("trnm", "CNSRLST"));
+        send(Json.map("trnm", Mkt.tr("CNSRLST")));
     }
 
     // ───────── 조건식 ─────────
     public Object[] refreshConditions() {
-        if (!send(Json.map("trnm", "CNSRLST")))
+        if (!send(Json.map("trnm", Mkt.tr("CNSRLST"))))
             return new Object[]{false, "먼저 ▶시작(키움 연결)을 해야 조건식 목록을 불러올 수 있습니다"};
         return new Object[]{true, "조건식 목록 요청함"};
     }
@@ -794,7 +821,8 @@ public final class Engine {
         synchronized (lock) {
             pendingReq.addLast(new String[]{seq, type, tag});
         }
-        send(Json.map("trnm", "CNSRREQ", "seq", seq, "search_type", type, "stex_tp", "K",
+        if (Mkt.US) send(Json.map("trnm", "GCNSRREQ", "seq", seq, "search_type", type, "cont_yn", contYn, "next_key", nextKey));
+        else send(Json.map("trnm", "CNSRREQ", "seq", seq, "search_type", type, "stex_tp", "K",
                 "cont_yn", contYn, "next_key", nextKey));
     }
 
@@ -822,7 +850,7 @@ public final class Engine {
             for (String seq : new ArrayList<>(active.keySet())) {
                 boolean modeChanged = scanMode == rtReg.contains(seq);
                 if (!want.containsKey(seq) || modeChanged) {
-                    if (rtReg.remove(seq)) send(Json.map("trnm", "CNSRCLR", "seq", seq));
+                    if (rtReg.remove(seq)) send(Json.map("trnm", Mkt.tr("CNSRCLR"), "seq", seq));
                     String nm = active.remove(seq);
                     if (!want.containsKey(seq)) {
                         Logx.add("조건 감시 해제: " + nm);
@@ -949,6 +977,7 @@ public final class Engine {
             if (c == null) continue;
             String code = cleanCode(c);
             if (code.isEmpty()) continue;
+            Mkt.learn(code, Json.s(m.get("stex_tp") != null ? m.get("stex_tp") : m.get("stexTp")));
             String nm = Json.s(m.get("302")).trim();
             if (!nm.isEmpty()) names.put(code, nm);
             double p = Math.abs(Json.d(m.get("10"), 0));
@@ -1002,14 +1031,15 @@ public final class Engine {
             List<Object> part = new ArrayList<Object>(codes.subList(i, Math.min(codes.size(), i + 50)));
             if (!part.isEmpty())
                 send(Json.map("trnm", "REG", "grp_no", "1", "refresh", "1",
-                        "data", Collections.singletonList(Json.map("item", part, "type", Collections.singletonList("0B")))));
+                        "data", Collections.singletonList(Json.map("item", Mkt.US ? Mkt.items(codes.subList(i, Math.min(codes.size(), i + 50))) : part,
+                                "type", Collections.singletonList(Mkt.realOut("0B"))))));
         }
     }
 
     private void unreg(List<String> codes) {
         if (codes.isEmpty()) return;
         send(Json.map("trnm", "REMOVE", "grp_no", "1", "refresh", "1",
-                "data", Collections.singletonList(Json.map("item", new ArrayList<Object>(codes), "type", Collections.singletonList("0B")))));
+                "data", Collections.singletonList(Json.map("item", Mkt.items(codes), "type", Collections.singletonList(Mkt.realOut("0B"))))));
     }
 
     /** lock 보유 상태에서 호출. [Watch, 신규여부] */
@@ -1129,7 +1159,7 @@ public final class Engine {
         }
         Map<String, Object> a = eff(code);
         if (Json.b(gAlerts.get("on_exit")) && !Json.b(a.get("mute")) && cool(w.last, "exit:" + cond, ad(gAlerts, "cooldown_min")))
-            kakao.push("⚪ [" + cond + "] 이탈\n" + w.label() + " " + won(w.price) + "원 (" + pct(w.rate) + ")");
+            kakao.push("⚪ [" + cond + "] 이탈\n" + w.label() + " " + Mkt.money(w.price) + " (" + pct(w.rate) + ")");
     }
 
     /** 감시 목록에서 삭제. group: 조건식 이름 / __manual__ / "" (모든 그룹) */
@@ -1286,7 +1316,7 @@ public final class Engine {
                             && cool(w.last, "enter:" + enterSrc, ad(gAlerts, "cooldown_min"))) {
                         String tm = Logx.now("HH:mm:ss");
                         kakao.push("🔔 [" + enterSrc + "] 편입" + (hits > 1 ? " (" + hits + "회째)" : "") + "\n" + w.label() + "\n"
-                                + won(w.price) + "원 (" + pct(w.rate) + ") " + tm);
+                                + Mkt.money(w.price) + " (" + pct(w.rate) + ") " + tm);
                     }
                 }
             } catch (Exception e) {
@@ -1306,8 +1336,20 @@ public final class Engine {
     }
 
     private void onReal(Map<String, Object> item, String raw) {
-        String typ = Json.s(item.get("type"));
+        String typ0 = Json.s(item.get("type"));
+        String typ = Mkt.realIn(typ0);
         Map<String, Object> v = Json.obj(item.get("values"));
+        if (Mkt.US) {
+            Object sx = item.get("stexTp") != null ? item.get("stexTp") : item.get("stex_tp");
+            if (sx != null) Mkt.learn(cleanCode(v.get("9001") != null ? v.get("9001") : item.get("item")), Json.s(sx));
+            if ("0B".equals(typ) && Mkt.isIndex(cleanCode(item.get("item")))) {
+                if (!loggedReal0J) {
+                    loggedReal0J = true;
+                    Logx.add("첫 실시간 지수(ETF) 신호: " + clip(raw, 200), "debug");
+                }
+                onIndex(cleanCode(item.get("item")), Math.abs(Json.d(v.get("10"), 0)), Json.d(v.get("12"), 0));
+            }
+        }
         if ("02".equals(typ)) {
             if (!loggedReal02) {
                 loggedReal02 = true;
@@ -1392,10 +1434,10 @@ public final class Engine {
                 int lvl = (int) (r / st);
                 if (lvl > w.dayUp && lvl > 0) {
                     w.dayUp = lvl;
-                    out.add("📈 " + w.label() + "\n전일대비 +" + g(lvl * st) + "% 돌파\n" + won(p) + "원 (" + pct(r) + ")");
+                    out.add("📈 " + w.label() + "\n전일대비 +" + g(lvl * st) + "% 돌파\n" + Mkt.money(p) + " (" + pct(r) + ")");
                 } else if (lvl < w.dayDn && lvl < 0) {
                     w.dayDn = lvl;
-                    out.add("📉 " + w.label() + "\n전일대비 " + g(lvl * st) + "% 하락 돌파\n" + won(p) + "원 (" + pct(r) + ")");
+                    out.add("📉 " + w.label() + "\n전일대비 " + g(lvl * st) + "% 하락 돌파\n" + Mkt.money(p) + " (" + pct(r) + ")");
                 }
             }
             double es = ad(a, "entry_step");
@@ -1405,20 +1447,20 @@ public final class Engine {
                 String ers = String.format(Locale.KOREA, "%+.2f%%", er);
                 if (lvl > w.entUp && lvl > 0) {
                     w.entUp = lvl;
-                    out.add("🚀 " + w.label() + "\n편입가 대비 +" + g(lvl * es) + "%\n" + won(w.entryPrice) + " → " + won(p) + "원 (" + ers + ")");
+                    out.add("🚀 " + w.label() + "\n편입가 대비 +" + g(lvl * es) + "%\n" + won(w.entryPrice) + " → " + Mkt.money(p) + " (" + ers + ")");
                 } else if (lvl < w.entDn && lvl < 0) {
                     w.entDn = lvl;
-                    out.add("🔻 " + w.label() + "\n편입가 대비 " + g(lvl * es) + "%\n" + won(w.entryPrice) + " → " + won(p) + "원 (" + ers + ")");
+                    out.add("🔻 " + w.label() + "\n편입가 대비 " + g(lvl * es) + "%\n" + won(w.entryPrice) + " → " + Mkt.money(p) + " (" + ers + ")");
                 }
             }
             double pu = ad(a, "price_up"), pd = ad(a, "price_dn");
             if (pu > 0 && p >= pu && !w.tgtUpHit) {
                 w.tgtUpHit = true;
-                out.add("🎯 목표가 도달 " + w.label() + "\n" + won(p) + "원 ≥ " + won(pu) + "원 (" + pct(r) + ")");
+                out.add("🎯 목표가 도달 " + w.label() + "\n" + Mkt.money(p) + " ≥ " + Mkt.money(pu) + " (" + pct(r) + ")");
             }
             if (pd > 0 && p <= pd && !w.tgtDnHit) {
                 w.tgtDnHit = true;
-                out.add("⛔ 손절가 도달 " + w.label() + "\n" + won(p) + "원 ≤ " + won(pd) + "원 (" + pct(r) + ")");
+                out.add("⛔ 손절가 도달 " + w.label() + "\n" + Mkt.money(p) + " ≤ " + Mkt.money(pd) + " (" + pct(r) + ")");
             }
             double sp = ad(a, "surge_pct"), sm = ad(a, "surge_min");
             if (sp > 0 && sm > 0) {
@@ -1426,12 +1468,12 @@ public final class Engine {
                 long now = System.currentTimeMillis();
                 if (s[0] >= sp && cool(w.last, "surge_up", cd)) {
                     out.add("⚡ 급등 " + w.label() + "\n" + g(sm) + "분 내 +" + String.format(Locale.KOREA, "%.2f", s[0]) + "%\n"
-                            + won(s[2]) + " → " + won(p) + "원 (전일 " + pct(r) + ")");
+                            + won(s[2]) + " → " + Mkt.money(p) + " (전일 " + pct(r) + ")");
                     w.hist.clear();
                     w.hist.addLast(new double[]{now, p, p});
                 } else if (s[1] <= -sp && cool(w.last, "surge_dn", cd)) {
                     out.add("💧 급락 " + w.label() + "\n" + g(sm) + "분 내 " + String.format(Locale.KOREA, "%.2f", s[1]) + "%\n"
-                            + won(s[3]) + " → " + won(p) + "원 (전일 " + pct(r) + ")");
+                            + won(s[3]) + " → " + Mkt.money(p) + " (전일 " + pct(r) + ")");
                     w.hist.clear();
                     w.hist.addLast(new double[]{now, p, p});
                 }
@@ -1667,11 +1709,10 @@ public final class Engine {
     public String summary() {
         if (!connected) return status;
         synchronized (lock) {
-            Ix k = indices.get("001"), q = indices.get("101");
             int sm = scanMin();
             String s = "감시 " + watch.size() + "종목 · 조건 " + active.size() + "개" + (sm > 0 ? "(" + sm + "분)" : "(실시간)");
-            if (k != null && k.price > 0) s += " · 코스피 " + pct(k.rate);
-            if (q != null && q.price > 0) s += " · 코스닥 " + pct(q.rate);
+            for (Ix k : indices.values()) if (k.price > 0 && (!Mkt.US || !"DIA".equals(k.code))) s += " · " + k.name + " " + pct(k.rate);
+            if (Mkt.US) s += " · " + Mkt.sessionName(Mkt.session());
             Trader tr = trader;
             if (tr != null) s += tr.shortStatus();
             return s;

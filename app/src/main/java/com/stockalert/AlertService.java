@@ -62,7 +62,7 @@ public class AlertService extends Service {
                 Icon.createWithResource(this, R.drawable.ic_stat), "종료", stopPi).build();
         return new Notification.Builder(this, CH_STATUS)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("📡 조건검색 알림")
+                .setContentTitle(com.stockalert.core.Mkt.US ? "🇺🇸 미국주식 알림" : "📡 조건검색 알림")
                 .setContentText(text)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -122,6 +122,7 @@ public class AlertService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        com.stockalert.core.Mkt.US = getPackageName().endsWith(".us");     // 미국 앱(com.stockalert.us)
         createChannels();
         Notification n = statusNotif("시작 중…");
         if (Build.VERSION.SDK_INT >= 34) {
