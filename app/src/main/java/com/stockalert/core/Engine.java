@@ -250,6 +250,60 @@ public final class Engine {
         }
     }
 
+    /** 조건검색으로 잡힌(직접 추가 아닌) 감시 종목 */
+    public Set<String> detectedCodes() {
+        Set<String> out = new java.util.LinkedHashSet<>();
+        synchronized (lock) {
+            for (Watch w : watch.values()) {
+                boolean cond = false;
+                for (String g : w.groups.keySet()) if (!MANUAL.equals(g)) cond = true;
+                if (cond) out.add(w.code);
+            }
+        }
+        return out;
+    }
+
+    // ───────── 조건검색 검출 기록 (날짜별 파일, 최근 40일) ─────────
+    private long detHistAt = 0;
+
+    public File detHistDir() {
+        if (stateFile == null) return null;
+        return new File(stateFile.getAbsoluteFile().getParentFile(), "det_hist");
+    }
+
+    /** det_hist/YYYYMMDD.json 저장 (1분마다) */
+    public void writeDetHist() {
+        File dir = detHistDir();
+        if (dir == null) return;
+        String d;
+        List<Object> rows = new ArrayList<>();
+        synchronized (lock) {
+            if (dets.isEmpty()) return;
+            d = day;
+            for (Det x : dets.values()) {
+                Watch w = watch.get(x.code);
+                String nm = names.containsKey(x.code) ? names.get(x.code) : (w != null ? w.name : x.code);
+                double px = w != null && w.price > 0 ? w.price : x.hi > 0 ? 0 : 0;
+                rows.add(Json.map("cond", x.cond, "code", x.code, "name", nm, "first", (double) x.first, "last", (double) x.last,
+                        "hits", (double) x.hits, "p0", x.p0, "r0", x.r0, "lo", x.lo, "hi", x.hi, "px", px, "rate", w != null ? w.rate : 0.0));
+            }
+        }
+        try {
+            if (!dir.exists()) dir.mkdirs();
+            File f = new File(dir, d + ".json");
+            try (FileOutputStream o = new FileOutputStream(f)) {
+                o.write(Json.stringify(Json.map("day", d, "dets", rows, "saved", (double) System.currentTimeMillis())).getBytes(StandardCharsets.UTF_8));
+            }
+            File[] all = dir.listFiles((x, n) -> n.matches("\\d{8}\\.json"));
+            if (all != null && all.length > 40) {
+                java.util.Arrays.sort(all);
+                for (int i = 0; i < all.length - 40; i++) all[i].delete();
+            }
+        } catch (Exception e) {
+            Logx.add("검출 기록 저장 실패: " + e.getMessage(), "warn");
+        }
+    }
+
     public Hoga hogaOf(String code) {
         return hoga.get(code);
     }
@@ -384,6 +438,10 @@ public final class Engine {
                 try {
                     Thread.sleep(5000);
                     if (dirty) saveState();
+                    if (System.currentTimeMillis() - detHistAt > 60_000) {
+                        detHistAt = System.currentTimeMillis();
+                        writeDetHist();
+                    }
                 } catch (InterruptedException e) {
                     return;
                 } catch (Exception ignored) {
@@ -976,6 +1034,7 @@ public final class Engine {
     private void checkDay() {
         String t = today();
         if (!t.equals(day)) {        // 날짜가 바뀌면 검색 횟수 초기화
+            if (day != null && !day.isEmpty() && !dets.isEmpty()) writeDetHist();   // 전날 기록 마무리
             day = t;
             hitMemo.clear();
             dets.clear();

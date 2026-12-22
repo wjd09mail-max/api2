@@ -26,8 +26,8 @@ import java.util.Set;
  * 진행 상태: story.json (종목별 인스턴스)
  */
 public final class Story {
-    static final String[] BUY_T = {"now", "dip", "rise", "bull", "bear", "open", "hoga", "time"};
-    static final String[] SELL_T = {"tp", "sl", "trail", "bear", "bull", "hoga", "time", "dip", "rise"};
+    static final String[] BUY_T = {"now", "dip", "rise", "bull", "bear", "open", "hoga", "time", "prog"};
+    static final String[] SELL_T = {"tp", "sl", "trail", "bear", "bull", "hoga", "time", "dip", "rise", "prog"};
     static final String[] BASES = {"entry", "buy", "sell", "avg", "first"};
 
     private final Store cfg;
@@ -166,6 +166,16 @@ public final class Story {
                         cc.put("mult", mu);
                         break;
                     }
+                    case "prog": {
+                        int dr = (int) Json.d(c.get("dir"), 2), mn = (int) Json.d(c.get("min"), 5);
+                        double qy = Json.d(Json.s(c.get("qty")).replace(",", ""), 0);
+                        if (mn < 0 || mn > 120) return new Object[]{false, i + "단계: 프로그램 기간은 0~120분 (0=오늘 누적)"};
+                        if (qy < 1) return new Object[]{false, i + "단계: 프로그램 수량은 1주 이상"};
+                        cc.put("dir", dr == 1 ? 1.0 : 2.0);
+                        cc.put("min", (double) mn);
+                        cc.put("qty", qy);
+                        break;
+                    }
                     case "time": {
                         String at = Json.s(c.get("at")).trim();
                         if (!at.matches("\\d\\d:\\d\\d")) return new Object[]{false, i + "단계: 시각은 HH:MM"};
@@ -216,6 +226,7 @@ public final class Story {
             case "open": return "시가(시작가) 도달";
             case "hoga": return "호가 " + Trader.hogaText((int) Json.d(c.get("side"), 1), Json.d(c.get("mult"), 0));
             case "time": return Json.s(c.get("at")) + " 이후";
+            case "prog": return Program.condText((int) Json.d(c.get("dir"), 2), (int) Json.d(c.get("min"), 5), Json.d(c.get("qty"), 1));
             default: return t;
         }
     }
@@ -382,6 +393,23 @@ public final class Story {
         for (String c : codes) evalNow(c);
     }
 
+    public void onProgram(String code) {
+        if (owns(code)) evalNow(code);
+    }
+
+    /** 프로그램 조건을 쓰는 진행 종목 */
+    public Set<String> progCodes() {
+        Set<String> out = new HashSet<>();
+        synchronized (lock) {
+            for (Inst i : inst.values()) {
+                Map<String, Object> s = curStep(i);
+                if (s == null) continue;
+                for (Map<String, Object> c : conds(s)) if ("prog".equals(Json.s(c.get("t")))) out.add(i.code);
+            }
+        }
+        return out;
+    }
+
     public Set<String> hogaCodes() {
         Set<String> out = new HashSet<>();
         synchronized (lock) {
@@ -462,6 +490,10 @@ public final class Story {
                 return tr.hogaHeld("story|" + i.code + "|" + idx, i.code, (int) Json.d(c.get("side"), 1), Json.d(c.get("mult"), 0));
             case "time":
                 return Trader.hhmm().compareTo(Json.s(c.get("at"))) >= 0;
+            case "prog": {
+                Program pg = tr.program;
+                return pg != null && pg.check(i.code, (int) Json.d(c.get("dir"), 2), (int) Json.d(c.get("min"), 5), Json.d(c.get("qty"), 1)) != null;
+            }
             default:
                 return false;
         }

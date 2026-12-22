@@ -25,8 +25,8 @@ import java.util.Map;
 
 /** 앱 본체: 설정 + 카카오 + 엔진 + 내장 웹서버(127.0.0.1) */
 public final class AppCore {
-    public static final String VERSION = "3.8.0";
-    public static final String BUILD_DATE = "2026-12-07";
+    public static final String VERSION = "3.9.0";
+    public static final String BUILD_DATE = "2026-12-22";
     public final Store cfg;
     public final Kakao kakao;
     public final Engine engine;
@@ -36,6 +36,8 @@ public final class AppCore {
     public final Reports reports;
     public final Story story;
     public final Analysis analysis;
+    public final Program program;
+    public final History history;
     private final Map<String, String> pages = new HashMap<>();
     public final Kakao.Notifier notifier;
     public final String token;          // 내장 웹서버 접근 토큰 (다른 앱의 접근 차단)
@@ -56,6 +58,11 @@ public final class AppCore {
         this.story = new Story(cfg, engine, trader, kakao, new File(configFile.getAbsoluteFile().getParentFile(), "story.json"));
         trader.story = story;
         this.analysis = new Analysis(engine, trader, account, stocks);
+        this.program = new Program(engine);
+        program.trader = trader;
+        program.story = story;
+        trader.program = program;
+        this.history = new History(engine, account, cfg);
         this.page = pageHtml;
         byte[] b = new byte[18];
         new SecureRandom().nextBytes(b);
@@ -253,6 +260,7 @@ public final class AppCore {
 
     /** 엑셀 리포트 {ok, msg, bytes, 파일명} — kind: cond(조건검색 검출) / trades(금일 거래내역) */
     public Object[] report(String kind) {
+        if ("hist".equals(kind)) return history.report(20);
         return "trades".equals(kind) ? reports.tradeReport() : reports.condReport();
     }
     private static final String HTML = "text/html; charset=utf-8";
@@ -269,7 +277,7 @@ public final class AppCore {
                 String t = headers.get("x-pin");
                 if (t == null) t = q.get("t");
                 if (!authed(t)) return new Object[]{401, JSON, "{\"error\":\"PIN\"}"};
-                Object[] r = report(path.contains("trade") ? "trades" : "cond");
+                Object[] r = report(path.contains("trade") ? "trades" : path.contains("hist") ? "hist" : "cond");
                 if (!(Boolean) r[0]) return new Object[]{500, "text/plain; charset=utf-8", String.valueOf(r[1])};
                 String fn = (String) r[3];
                 String enc;
@@ -378,7 +386,10 @@ public final class AppCore {
             }
             case "/api/trade/settings": {
                 String[] nums = {"buy_amount", "take_profit", "stop_loss", "trail_pct", "max_buys", "max_positions", "max_loss", "index_stop", "index_sell", "bear_min", "bear_cnt", "auto_pct", "auto_min", "auto_cnt", "auto_wait", "sl_confirm", "tp_bear_min",
-                        "hoga_mult", "hoga_side", "hoga_act", "hoga_hold", "auto_hside", "auto_hmult"};
+                        "hoga_mult", "hoga_side", "hoga_act", "hoga_hold", "auto_hside", "auto_hmult",
+                        "prog_on", "prog_dir", "prog_min", "prog_qty", "prog_act"};
+                if (b.containsKey("prog_min") && Json.d(Json.s(b.get("prog_min")), -1) > 120) return new Object[]{false, "프로그램 기간은 0~120분 (0=오늘 누적)"};
+                if (b.containsKey("prog_qty") && Json.d(Json.s(b.get("prog_qty")).replace(",", ""), 0) < 1) return new Object[]{false, "프로그램 수량은 1주 이상"};
                 if (b.containsKey("hoga_mult")) {
                     double hm = Json.d(Json.s(b.get("hoga_mult")), -1);
                     if (hm != 0 && (hm < 1 || hm > 50)) return new Object[]{false, "호가 배수는 0(끔) 또는 1~50"};
@@ -522,6 +533,34 @@ public final class AppCore {
                 return story.stop(Engine.cleanCode(b.get("code")));
             case "/api/story/clear_done":
                 return story.clearDone();
+            case "/api/program": {
+                Map<String, Object> out = new LinkedHashMap<>();
+                int n = (int) Math.max(10, Math.min(120, Json.d(b.get("n"), 30)));
+                List<Object> codes = Json.arr(b.get("codes"));
+                if (codes.isEmpty()) codes = new ArrayList<Object>(engine.detectedCodes());
+                for (Object o : codes) {
+                    String c = Engine.cleanCode(o);
+                    Map<String, Object> v = program.view(c, n);
+                    if (v != null) out.put(c, v);
+                }
+                return new Object[]{true, out.size() + "종목", out};
+            }
+            case "/api/cond_analysis":
+                return history.condAnalysis(Json.s(b.get("name")));
+            case "/api/cond_memo": {
+                String nm = Json.s(b.get("name")).trim();
+                if (nm.isEmpty()) return new Object[]{false, "조건식 이름이 없습니다"};
+                String memo = Json.s(b.get("memo"));
+                if (memo.length() > 2000) memo = memo.substring(0, 2000);
+                synchronized (cfg.lock) {
+                    Map<String, Object> m = Json.obj(cfg.data.get("memo"));
+                    if (!(cfg.data.get("memo") instanceof Map)) cfg.data.put("memo", m);
+                    if (memo.trim().isEmpty()) m.remove(nm);
+                    else m.put(nm, memo);
+                    cfg.save();
+                }
+                return new Object[]{true, "조건식 메모 저장됨"};
+            }
             case "/api/analysis":
                 stocks.ensure(false);
                 return analysis.build((int) Json.d(b.get("tic"), 1));

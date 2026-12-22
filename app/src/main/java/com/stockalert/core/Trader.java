@@ -27,7 +27,7 @@ import java.util.concurrent.LinkedBlockingQueue;
  */
 public final class Trader {
     static final TimeZone KST = TimeZone.getTimeZone("Asia/Seoul");
-    static final String[] POS_KEYS = {"take_profit", "stop_loss", "trail_pct", "tp_price", "sl_price", "bear_min", "bear_cnt", "sl_confirm", "tp_bear_min", "hoga_mult", "hoga_side", "hoga_act"};
+    static final String[] POS_KEYS = {"take_profit", "stop_loss", "trail_pct", "tp_price", "sl_price", "bear_min", "bear_cnt", "sl_confirm", "tp_bear_min", "hoga_mult", "hoga_side", "hoga_act", "prog_on", "prog_dir", "prog_min", "prog_qty", "prog_act"};
 
     static final class Pos {
         String code, name;
@@ -64,6 +64,7 @@ public final class Trader {
     private final Map<String, Map<String, Object>> tradeRec = new LinkedHashMap<>(); // 오늘 앱이 낸 매매 기록 (리포트용)
     private final Map<String, Long> hogaSince = new HashMap<>();                    // 호가 조건이 이어진 시작 시각
     public volatile Story story;                                                     // 스토리(시나리오) 매매
+    public volatile Program program;                                                 // 프로그램매매 현황
     private final Map<String, Long> candlePolled = new HashMap<>();                 // "code|분" → 마지막 조회한 봉 경계
     private final Map<String, Long> planWarned = new HashMap<>();
     private final Set<String> planBusy = new HashSet<>();
@@ -958,6 +959,42 @@ public final class Trader {
         }
         Story st = story;
         if (st != null) st.onHoga(code);
+    }
+
+    // ───────── 프로그램매매 매도 조건 ─────────
+    /** 프로그램 매도조건을 쓰는 보유 종목 */
+    Set<String> progCodes() {
+        Set<String> out = new HashSet<>();
+        synchronized (lock) {
+            for (Pos p : pos.values())
+                if (p.qty > 0 && effv(p.code, "prog_on") > 0 && autoOn(p)) out.add(p.code);
+        }
+        return out;
+    }
+
+    static String progText(int dir, int min, double qty, int act) {
+        return Program.condText(dir, min, qty) + " → " + (act == 2 ? "익절(수익일 때만)" : act == 3 ? "손절(손실일 때만)" : "매도");
+    }
+
+    /** 1분마다 프로그램매매 새로 받으면 호출 */
+    public void onProgram(String code) {
+        Program pg = program;
+        if (pg == null) return;
+        String reason = null;
+        synchronized (lock) {
+            Pos p = pos.get(code);
+            if (p == null || p.qty <= 0 || p.avg <= 0 || p.sellPending || !autoOn(p) || effv(code, "prog_on") <= 0) return;
+            int dir = (int) effv(code, "prog_dir"), min = (int) effv(code, "prog_min"), act = (int) effv(code, "prog_act");
+            double qty = effv(code, "prog_qty");
+            String hit = pg.check(code, dir == 1 ? 1 : 2, Math.max(0, min), qty);
+            if (hit == null) return;
+            double px = p.last > 0 ? p.last : eng.priceOf(code);
+            double pnl = px > 0 ? (px / p.avg - 1) * 100 : 0;
+            if (act == 2 && pnl <= 0) return;
+            if (act == 3 && pnl >= 0) return;
+            reason = String.format(Locale.KOREA, "%s %s %+.2f%%", act == 2 ? "익절" : act == 3 ? "손절" : "매도", hit, pnl);
+        }
+        sell(code, 0, reason, false);
     }
 
     /** 호가잔량이 필요한 종목 → 실시간 등록 (타이머 2초마다) */
