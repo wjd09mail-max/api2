@@ -250,6 +250,15 @@ public final class Engine {
         }
     }
 
+    /** 관심종목(직접 추가) */
+    public Set<String> manualCodes() {
+        Set<String> out = new java.util.LinkedHashSet<>();
+        synchronized (lock) {
+            for (Watch w : watch.values()) if (w.manual || w.groups.containsKey(MANUAL)) out.add(w.code);
+        }
+        return out;
+    }
+
     /** 조건검색으로 잡힌(직접 추가 아닌) 감시 종목 */
     public Set<String> detectedCodes() {
         Set<String> out = new java.util.LinkedHashSet<>();

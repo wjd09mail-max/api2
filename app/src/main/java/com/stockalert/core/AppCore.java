@@ -25,7 +25,7 @@ import java.util.Map;
 
 /** 앱 본체: 설정 + 카카오 + 엔진 + 내장 웹서버(127.0.0.1) */
 public final class AppCore {
-    public static final String VERSION = "3.9.0";
+    public static final String VERSION = "3.9.1";
     public static final String BUILD_DATE = "2026-12-22";
     public final Store cfg;
     public final Kakao kakao;
@@ -537,7 +537,11 @@ public final class AppCore {
                 Map<String, Object> out = new LinkedHashMap<>();
                 int n = (int) Math.max(10, Math.min(120, Json.d(b.get("n"), 30)));
                 List<Object> codes = Json.arr(b.get("codes"));
-                if (codes.isEmpty()) codes = new ArrayList<Object>(engine.detectedCodes());
+                if (codes.isEmpty()) {
+                    java.util.Set<String> all = new java.util.LinkedHashSet<>(engine.manualCodes());
+                    all.addAll(engine.detectedCodes());
+                    codes = new ArrayList<Object>(all);
+                }
                 for (Object o : codes) {
                     String c = Engine.cleanCode(o);
                     Map<String, Object> v = program.view(c, n);

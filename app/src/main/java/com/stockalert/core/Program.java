@@ -66,7 +66,7 @@ public final class Program {
                 for (String code : targets()) {
                     Long last = polled.get(code);
                     if (last != null && now - last < 58_000) continue;
-                    if (n++ >= 12) break;                 // 4초에 최대 12종목 (분당 약 40종목까지)
+                    if (n++ >= 12) break;                 // 4초에 최대 12종목
                     polled.put(code, now);
                     fetch(code);
                 }
@@ -77,16 +77,17 @@ public final class Program {
         }
     }
 
-    /** 조회 대상: 매도조건·스토리에 쓰는 종목 먼저, 그다음 조건검색 종목 (최대 40) */
+    /** 조회 대상: 매도조건·스토리 종목 → 관심종목 → 조건검색 종목 (최대 50) */
     Set<String> targets() {
         Set<String> s = new LinkedHashSet<>();
         Trader t = trader;
         if (t != null) s.addAll(t.progCodes());
         Story st = story;
         if (st != null) s.addAll(st.progCodes());
-        s.addAll(eng.detectedCodes());
+        s.addAll(eng.manualCodes());          // 관심종목
+        s.addAll(eng.detectedCodes());        // 조건검색 종목
         List<String> l = new ArrayList<>(s);
-        return new LinkedHashSet<>(l.subList(0, Math.min(40, l.size())));
+        return new LinkedHashSet<>(l.subList(0, Math.min(50, l.size())));
     }
 
     private void fetch(String code) {
