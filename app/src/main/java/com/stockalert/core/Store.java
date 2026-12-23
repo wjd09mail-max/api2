@@ -72,7 +72,8 @@ public final class Store {
                         "buy_start", "09:05", "buy_end", "15:00", "close_time", "15:15",
                         "index_stop", 1.5, "index_sell", 3.0, "bot_only", true, "bear_min", 0.0, "bear_cnt", 1.0, "sl_confirm", 0.0, "tp_bear_min", 0.0, "hoga_mult", 0.0, "hoga_side", 1.0, "hoga_act", 1.0, "hoga_hold", 3.0, "prog_on", 0.0, "prog_dir", 2.0, "prog_min", 5.0, "prog_qty", 10000.0, "prog_act", 1.0, "auto_hside", 1.0, "auto_hmult", 3.0, "stories", new java.util.ArrayList<Object>(), "auto_mode", "now", "auto_pct", 2.0, "auto_min", 3.0, "auto_cnt", 1.0, "auto_wait", 0.0,
                         "index_rules", new ArrayList<Object>()),
-                "ui", Json.map("port", 8080.0, "password", ""));
+                "ui", Json.map("port", 8080.0, "password", ""),
+                "firebase", Json.map("api_key", "", "db_url", "", "email", "", "password", "", "auto", false));
     }
 
     /** 시장별 기본값 (미국: 달러 금액 · 뉴욕시간) */

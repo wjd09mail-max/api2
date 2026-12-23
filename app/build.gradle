@@ -10,8 +10,8 @@ android {
         applicationId "com.stockalert"
         minSdk 26
         targetSdk 35
-        versionCode 21
-        versionName "4.0.0"
+        versionCode 22
+        versionName "4.1.0"
     }
 
     // 국내(kr) / 미국(us) 두 앱을 함께 만듦 — 미국 앱은 com.stockalert.us 로 따로 설치됨

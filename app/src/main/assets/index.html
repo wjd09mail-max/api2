@@ -312,6 +312,16 @@ body.us .kronly{display:none!important}body:not(.us) .usonly{display:none!import
   <label>REST API 키</label><input id="s_krest" autocomplete="off"><label>Client Secret (사용 설정한 경우만)</label><input id="s_ksecret" type="password" autocomplete="off">
   <div class="row" style="margin-top:12px"><button data-act="saveSettings">저장</button></div>
   <div class="help">키는 이 휴대폰 앱 안에만 저장됩니다. ‘abcd••••’로 보이면 이미 저장된 상태이며 비워두면 유지됩니다.<br>이 앱은 알림 전용이라 주문 기능이 없습니다. 모의투자 서버에서 조건검색이 안 되면 실전 서버(체크 해제) + 실전 App Key 로 바꿔 보세요.</div></div>
+  <div class="card"><h2>☁️ Firebase 백업 <span class="sp"></span><span id="fbBadge"></span></h2>
+  <div class="mu">설정 · 스토리 · 당일 매매 기록과 수익률 · 조건검색 검출 기록을 내 구글 Firebase에 저장하고 다시 불러옵니다. 키움·카카오 키와 비밀번호는 올리지 않습니다.</div>
+  <label>웹 API 키 (프로젝트 설정 → 일반)</label><input id="fb_key" autocomplete="off" placeholder="AIza…">
+  <label>Realtime Database 주소</label><input id="fb_db" autocomplete="off" placeholder="https://내프로젝트-default-rtdb.firebaseio.com">
+  <div class="grid2"><div><label>이메일</label><input id="fb_email" autocomplete="off" inputmode="email"></div><div><label>비밀번호 (6자 이상)</label><input id="fb_pw" type="password" autocomplete="off"></div></div>
+  <div class="sw" style="margin:8px 0"><input type="checkbox" id="fb_auto"><span>자동 백업 (30분마다, 바뀐 게 있을 때만)</span></div>
+  <div class="row"><button data-act="fbSave">저장</button><button class="sec" data-act="fbTest">연결 확인</button></div>
+  <div class="row" style="margin-top:8px"><button data-act="fbBackup">☁️⬆ 지금 백업</button><button class="sec" data-act="fbList">☁️⬇ 불러오기</button></div>
+  <div class="mu" id="fbLast" style="margin-top:6px"></div>
+  <div class="help">처음 한 번: Firebase 콘솔에서 ① 프로젝트 만들기 ② Authentication → 이메일/비밀번호 사용 ③ Realtime Database 만들기 → 규칙에 아래를 붙여 넣고 게시. 이메일 계정은 처음 연결할 때 앱이 자동으로 만듭니다.<br><code>{"rules":{"stockalert":{"$uid":{".read":"$uid === auth.uid",".write":"$uid === auth.uid"}}}}</code></div></div>
   <div class="card"><h2>백그라운드 실행</h2>
   <div class="mu">앱 화면을 닫아도 상단 알림창에 <b>📡 조건검색 알림</b>이 떠 있는 동안 계속 감시합니다.</div>
   <div class="row" style="margin-top:10px"><button class="sec" onclick="location.href='app://battery'">🔋 절전 제외 허용</button><button class="red" data-act="exit">✖ 앱 완전 종료</button></div>
@@ -361,23 +371,33 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const enc=s=>encodeURIComponent(s);const mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');const dec=s=>decodeURIComponent(s);
 
 const held=c=>S&&S.trade?S.trade.positions.find(p=>p.code===c):null;
+const stInst=c=>S&&S.story?(S.story.inst||[]).find(x=>x.code===c&&!x.done)||null:null;
+function storyPick(code){const nm=(S.watch.find(x=>x.code===code)||{}).name||code;const L=(S.story&&S.story.stories)||[];const cur=(S.story&&S.story.inst||[]).filter(x=>x.code===code);
+ openSheet(`<h3>📖 ${esc(nm)} 스토리 매매</h3>${cur.length?`<div class="mu" style="margin-bottom:6px">진행 중: ${cur.map(x=>`<b>${esc(x.story)}</b> ${x.done?'완료':(x.step+1)+'/'+x.steps+'단계 · '+esc(x.status||'')}`).join('<br>')}</div>`:''}
+ ${L.length?`<label>저장된 스토리 선택</label><select id="st_pick">${L.map(x=>`<option value="${x.id}">${esc(x.name)}${x.enabled?'':' (꺼짐)'} · ${(x.step_text||[]).length}단계</option>`).join('')}</select>
+ <div id="st_prev" class="mu" style="margin-top:6px"></div>
+ <div class="row" style="margin-top:10px"><button data-act="storyAttach" data-code="${code}">▶ 이 종목에 시작</button><button class="sec" data-act="close">닫기</button></div>
+ <div class="mu" style="margin-top:6px">선택한 스토리의 1단계부터 진행합니다 (편입가 = 지금 가격). 꺼진 스토리는 매매 탭 📖에서 켜야 주문이 나갑니다.</div>`
+ :`<div class="empty">저장된 스토리가 없습니다.<br>매매 탭 📖 스토리 매매 → ＋ 새 스토리에서 만드세요.</div><div class="row"><button class="sec" data-act="close">닫기</button></div>`}`);
+ const pv=()=>{const x=L.find(y=>y.id===$('#st_pick').value);$('#st_prev').innerHTML=x?(x.step_text||[]).map((t,i)=>`${i+1}. ${esc(t)}`).join('<br>'):'';};
+ if(L.length){$('#st_pick').onchange=pv;pv();}}
 function stockRow(r,g){
  const gi=g===MANUAL?null:r.groups.find(x=>x.name===g);
  const b=[];if(gi&&gi.hits>0)b.push(`<span class="badge hit">${gi.hits}회</span>`);if(gi&&!gi.active)b.push('<span class="badge">이탈</span>');
- if(r.mute)b.push('<span class="badge off">🔕</span>');const hp=held(r.code);if(hp)b.push(`<span class="badge live">보유 ${f(hp.qty)}주 <span class="${cls(hp.pnl)}">${sg(hp.pnl)}</span></span>`);if(r.custom)b.push('<span class="badge">⚙개별</span>');if(planOf(r.code))b.push('<span class="badge" style="background:#16263f;color:#9cc2ff">🎯예약</span>');
+ if(r.mute)b.push('<span class="badge off">🔕</span>');const hp=held(r.code);if(hp)b.push(`<span class="badge live">보유 ${f(hp.qty)}주 <span class="${cls(hp.pnl)}">${sg(hp.pnl)}</span></span>`);if(r.custom)b.push('<span class="badge">⚙개별</span>');{const si=stInst(r.code);if(si)b.push(`<span class="badge" style="background:#16263f;color:#9cc2ff">📖${esc(si.story)} ${si.done?'완료':(si.step+1)+'/'+si.steps}</span>`);}if(planOf(r.code))b.push('<span class="badge" style="background:#16263f;color:#9cc2ff">🎯예약</span>');
  const info=[];if(gi&&gi.first)info.push('최초 '+gi.first);if(gi&&gi.last&&gi.last!==gi.first)info.push('최근 '+gi.last);
  if(r.entry_rate!=null)info.push(`편입후 <b class="${cls(r.entry_rate)}">${sg(r.entry_rate)}</b>`);
  return `<div class="st"><div class="l1" data-act="chart" data-code="${r.code}"><span class="nm link">${esc(r.name)}</span><span class="cd">${r.code} 📈</span>${b.join('')}<span class="px">${r.price?f(r.price):'-'}<small class="${cls(r.rate)}">${r.price?sg(r.rate):''}</small></span></div>
- <div class="l2"><span>${info.join(' · ')}</span><span class="bt"><button class="ic" data-act="stockSheet" data-code="${r.code}">🔔</button><button class="ic tg ${held(r.code)?'on':''}" data-act="tradeSheet" data-code="${r.code}" title="매수/매도">💰</button>${g!==MANUAL&&!r.manual?`<button class="ic" data-act="addWL" data-code="${r.code}">⭐</button>`:''}<button class="ic" data-act="del" data-code="${r.code}" data-g="${enc(g)}">🗑</button></span></div>${progLine(r.code)}</div>`;}
+ <div class="l2"><span>${info.join(' · ')}</span><span class="bt"><button class="ic" data-act="stockSheet" data-code="${r.code}">🔔</button><button class="ic tg ${held(r.code)?'on':''}" data-act="tradeSheet" data-code="${r.code}" title="매수/매도">💰</button>${g===MANUAL||r.manual?`<button class="ic tg ${stInst(r.code)?'on':''}" data-act="storyPick" data-code="${r.code}" title="스토리 매매">📖</button>`:''}${g!==MANUAL&&!r.manual?`<button class="ic" data-act="addWL" data-code="${r.code}">⭐</button>`:''}<button class="ic" data-act="del" data-code="${r.code}" data-g="${enc(g)}">🗑</button></span></div>${progLine(r.code)}</div>`;}
 
 function renderWatch(){
  $('#ixs').innerHTML=S.indices.map(i=>`<div class="ix"><span class="nm link" data-act="chart" data-ix="${i.code}">${i.name}</span><span class="v">${i.price?f(i.price,2):'-'} <span class="${cls(i.rate)}">${i.price?sg(i.rate):''}</span></span>${i.enabled?'<span class="badge live">알림 ON</span>':'<span class="badge off">알림 OFF</span>'}<button class="ic" data-act="ixSheet" data-code="${i.code}">🔔</button></div>`).join('');
  const actv=Object.values(S.active);let html='';
+ const man=S.watch.filter(r=>r.manual);
+ if(man.length)html+=`<div class="card"><h2>⭐ 관심종목 <span class="mu">${man.length}종목</span><span class="sp"></span></h2>${man.map(r=>stockRow(r,MANUAL)).join('')}</div>`;
  for(const g of S.groups){const rows=S.watch.filter(r=>r.groups.some(x=>x.name===g));
   rows.sort((a,b)=>{const A=a.groups.find(x=>x.name===g),B=b.groups.find(x=>x.name===g);return (B.last||'').localeCompare(A.last||'');});
   html+=`<div class="card"><h2>🔎 ${esc(g)} <span class="mu">${rows.length}종목</span>${actv.includes(g)?`<span class="badge live">${S.scan_min>0?S.scan_min+'분 주기'+(S.next_scan_sec>=0?' · '+mmss(S.next_scan_sec):''):'실시간'}</span>`:''}<span class="sp"></span>${rows.length?`<button class="sec sm" data-act="clear" data-g="${enc(g)}">비우기</button>`:''}</h2>${rows.length?rows.map(r=>stockRow(r,g)).join(''):'<div class="empty">아직 검색된 종목이 없습니다</div>'}</div>`;}
- const man=S.watch.filter(r=>r.manual);
- if(man.length)html+=`<div class="card"><h2>⭐ 관심종목 <span class="mu">${man.length}종목</span><span class="sp"></span></h2>${man.map(r=>stockRow(r,MANUAL)).join('')}</div>`;
  if(!S.groups.length&&!man.length)html=`<div class="card"><div class="empty">감시 중인 종목이 없습니다.<br>▶시작 → 🔎조건식 탭에서 조건식을 <b>적용</b>하거나 <b>🔍</b>를 누르세요.</div></div>`;
  $('#groups').innerHTML=html;}
 
@@ -398,7 +418,27 @@ function renderTrade(){const T=S.trade,C=S.trade_cfg;const buySlots=(S.slots||[]
   <div class="mu" style="margin-top:3px">${x.auto?`<span class="badge off">🤖 자동 · ${x.until}까지</span> `:''}🎯 ${esc(x.text)}${x.sell?'<br>🕯 매수 후 '+esc(x.sell):''}</div></div>`).join(''):'<div class="empty">예약이 없습니다</div>';
  $('#trOrders').innerHTML=T.orders.length?T.orders.map(o=>`<div class="od"><span class="mu">${o.t}</span> <span class="s ${o.side==='매수'?'up':'dn'}">${o.side}</span><b>${esc(o.name||o.code)}</b> ${f(o.qty)}주 ${o.price?'@'+f(o.price):''} ${o.ok?'✅':'❌'}<div class="mu">${esc(o.reason)} · ${esc(o.msg)}</div></div>`).join(''):'<div class="empty">오늘 주문이 없습니다</div>';
  if(!trFilled){trFilled=true;for(const k in C){const el=$('#tr_'+k);if(!el)continue;if(el.type==='checkbox')el.checked=!!C[k];else el.value=C[k];}$('#tr_tp_bear').checked=C.tp_bear_min>0;$('#tr_tp_bear_min').value=C.tp_bear_min>0?C.tp_bear_min:3;amUI();}}
+let fbFilled=false;
+function renderCloud(){const c=S.cloud;if(!c)return;if(!fbFilled){fbFilled=true;$('#fb_db').value=c.db_url||'';$('#fb_email').value=c.email||'';$('#fb_auto').checked=!!c.auto;
+  $('#fb_key').placeholder=c.has_key?'저장됨 (바꿀 때만 입력)':'AIza…';$('#fb_pw').placeholder=c.has_pw?'저장됨 (바꿀 때만 입력)':'';}
+ $('#fbBadge').innerHTML=c.on?(c.auto?'<span class="badge live">자동 백업 ON</span>':'<span class="badge">수동</span>'):'<span class="badge off">미설정</span>';$('#fbLast').textContent=c.last||'';}
+async function fbList(){openSheet(`<h3>☁️ Firebase 백업 불러오기</h3><div id="fbL" class="mu">불러오는 중…</div><div class="row" style="margin-top:10px"><button class="sec" data-act="close">닫기</button></div>`);
+ const r=await api('/api/cloud/list',{});if(!r.ok){$('#fbL').textContent=r.msg;return;}const D=r.data.days;
+ if(!D.length){$('#fbL').textContent='저장된 백업이 없습니다. 먼저 ☁️⬆ 지금 백업을 누르세요.';return;}
+ $('#fbL').innerHTML=`<table class="atb"><tr><th style="text-align:left">날짜</th><th>매매</th><th>실현손익</th><th>스토리</th></tr>${D.map(d=>`<tr class="tap" data-act="fbDay" data-day="${d.day}"><td style="text-align:left"><b>${d.day.slice(4,6)}/${d.day.slice(6)}</b><div>${esc(d.time||'')} 저장</div></td><td>${f(d.trades)}건<div>매도 ${f(d.sold)}</div></td><td class="${cls(d.realized)}">${M(d.realized)}</td><td>${f(d.stories)}개<div>진행 ${f(d.inst)}</div></td></tr>`).join('')}</table><div class="mu" style="margin-top:6px">날짜를 누르면 그날 매매·수익률을 보고 불러올 수 있습니다.</div>`;}
+async function fbDay(day){const r=await api('/api/cloud/day',{day});if(!r.ok){toast('⚠️ '+r.msg);return;}const D=r.data,Sm=D.summary||{};
+ const rows=(D.trades||[]).map(t=>`<tr><td style="text-align:left"><b>${esc(t.name||t.code)}</b><div>${esc(t.cond||'')}</div></td><td>${esc(t.buy_t||'')}<div>${t.sell_t?esc(t.sell_t):'보유'}</div></td><td class="${cls(t.pl)}">${t.pl!=null?M(t.pl):'-'}<div>${t.pl_rate!=null?sg(t.pl_rate):''}</div></td></tr>`).join('');
+ openSheet(`<h3>☁️ ${day.slice(0,4)}-${day.slice(4,6)}-${day.slice(6)} 백업</h3>
+ <div class="kv" style="display:flex;flex-wrap:wrap;gap:4px 14px">매매 <b>${f(Sm.trades)}건</b> 실현손익 <b class="${cls(Sm.realized)}">${M(Sm.realized)}</b> 조건검색 <b>${f(D.dets)}건</b> 저장 ${esc(Sm.time||'')}</div>
+ ${rows?`<table class="atb" style="margin-top:6px"><tr><th style="text-align:left">종목</th><th>매수/매도</th><th>손익</th></tr>${rows}</table>`:'<div class="mu" style="margin:8px 0">이날 매매 기록 없음</div>'}
+ ${(D.inst||[]).length?`<div class="mu" style="margin-top:6px">📖 스토리 진행: ${D.inst.map(x=>esc(x.name)+' – '+esc(x.story)+' '+(x.done?'완료':(x.step+1)+'단계')).join(' · ')}</div>`:''}
+ <h2 style="margin-top:14px">불러올 항목</h2>
+ <div class="sw"><input type="checkbox" id="fr_config" ${D.has_config?'':'disabled'}><span>⚙ 설정 (조건식 슬롯·알림·매매 설정 · 키는 그대로)</span></div>
+ <div class="sw"><input type="checkbox" id="fr_stories"><span>📖 스토리 ${D.stories.length}개 (지금 스토리를 바꿈)</span></div>
+ <div class="sw"><input type="checkbox" id="fr_det"><span>📅 조건검색 기록 (없는 날짜만 · 20일 분석에 쓰임)</span></div>
+ <div class="row" style="margin-top:10px"><button data-act="fbRestore" data-day="${day}">☁️⬇ 불러오기</button><button class="sec" data-act="fbList">← 목록</button></div>`);}
 function render(){
+ renderCloud();
  if(S.market==='US'&&!US)setUS();
  if(US&&S.mkt){const k=S.mkt;$('#mktbar').innerHTML=`🇺🇸 뉴욕 <b>${k.local}</b> · 한국 <b>${k.kst}</b> <span class="sess ${k.session}">${esc(k.session_name)}</span><span>정규장 한국 ${k.open_kst}~ · 주간거래 ${k.day_kst}</span>`;
   const uc=$('#usClock');if(uc)uc.textContent=`지금 뉴욕 ${k.local} (한국 ${k.kst}) · ${k.session_name} · 거래일 ${k.day.slice(4,6)}/${k.day.slice(6)}`;const ud=$('#usDayKst');if(ud)ud.textContent='(한국 '+k.day_kst+')';}
@@ -599,6 +639,15 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  case 'storyToggle':{await act('/api/story/toggle',{id:b.dataset.id,enabled:b.checked});stSig='';break;}
  case 'storyStop':{if(!await ask('이 종목의 스토리를 중단할까요?\n보유 주식은 그대로 두고 일반 자동매도 설정을 따릅니다.','중단'))break;await act('/api/story/stop',{code});stSig='';break;}
  case 'storyClear':await act('/api/story/clear_done',{});stSig='';break;
+ case 'storyPick':storyPick(code);break;
+ case 'fbSave':act('/api/cloud/settings',{api_key:$('#fb_key').value.trim(),db_url:$('#fb_db').value.trim(),email:$('#fb_email').value.trim(),password:$('#fb_pw').value,auto:$('#fb_auto').checked}).then(()=>{$('#fb_key').value='';$('#fb_pw').value='';fbFilled=false;});break;
+ case 'fbTest':act('/api/cloud/test');break;
+ case 'fbBackup':toast('☁️ 백업 중…');act('/api/cloud/backup');break;
+ case 'fbList':fbList();break;
+ case 'fbDay':fbDay(b.dataset.day);break;
+ case 'fbRestore':{const parts=[['config','#fr_config'],['stories','#fr_stories'],['det','#fr_det']].filter(x=>$(x[1]).checked).map(x=>x[0]);
+  if(!parts.length){toast('불러올 항목을 고르세요');break;}if(!await ask('백업에서 불러올까요? 지금 값이 바뀝니다.','불러오기'))break;
+  const r=await act('/api/cloud/restore',{day:b.dataset.day,parts});if(r&&r.ok){closeSheet();trFilled=false;stSig='';}break;}
  case 'storyAttach':{const r=await act('/api/story/attach',{id:$('#st_pick').value,code,name:SNAME[code]||((S.watch.find(x=>x.code===code)||{}).name)||''});if(r&&r.ok){closeSheet();stSig='';}break;}
  case 'analysis':location.href='/analysis.html?t='+encodeURIComponent(PIN);break;
  case 'clearAlerts':{if(!await ask('최근 알림을 모두 지울까요?','전체 지우기'))break;await act('/api/alert_log/clear',{});break;}
@@ -790,19 +839,23 @@ function candleSvg(cs,W,H,opt){opt=opt||{};if(!cs||!cs.length)return '';const n=
   const lx=XT(cs[cs.length-1][0]);d+=`H${lx.toFixed(1)}`;g+=`<path d="${d}" fill="none" stroke="${l.color}" stroke-width="2" ${l.dash?`stroke-dasharray="${l.dash}"`:''}/>`;
   P.forEach(p=>g+=`<circle cx="${XT(p[0])}" cy="${Y(p[1])}" r="2.5" fill="${l.color}"/>`);});
  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${g}</svg>`;}
-function progLine(code){if(US)return '';const p=PROG[code];if(!p||p.net==null)return '';
- return `<div class="l3" data-act="progSheet" data-code="${code}"><span>🏭</span><b class="${cls(p.net)}">${qf(p.net)}주</b>${p.d1!=null?`<span>1분 <span class="${cls(p.d1)}">${qf(p.d1)}</span></span>`:''}${p.d5!=null?`<span>5분 <span class="${cls(p.d5)}">${qf(p.d5)}</span></span>`:''}${candleSvg((p.candles||[]).slice(-20),72,22)}</div>`;}
+const qk=v=>{if(v==null)return '-';const a=Math.abs(v);return (v>0?'+':v<0?'−':'')+(a>=1e5?(a/1e4).toLocaleString('ko-KR',{maximumFractionDigits:a>=1e6?0:1})+'만':f(a));};
+function progLine(code){if(US)return '';const p=PROG[code];if(!p||p.net==null)return '';const iv=p.inv||{};
+ const it=(lab,v)=>`<span>${lab} <b class="${cls(v)}">${v==null?'-':qk(v)}</b></span>`;
+ return `<div class="l3" data-act="progSheet" data-code="${code}">${it('🏭프로그램',p.net)}${it('외인',iv.frgn)}${it('기관',iv.orgn)}${candleSvg((p.candles||[]).slice(-20),56,22)}</div>`;}
 async function progSheet(code){const nm=(S.watch.find(x=>x.code===code)||{}).name||code;
  openSheet(`<h3>🏭 ${esc(nm)} 프로그램매매</h3><div id="pgBody" class="mu">불러오는 중…</div><div class="row" style="margin-top:10px"><button class="sec" data-act="progSheet" data-code="${code}">↻ 새로고침</button><button class="sec" data-act="close">닫기</button></div>`);
  try{const r=await api('/api/program',{codes:[code],n:90,detail:true});const p=r.data&&r.data[code];
   if(!p||p.net==null){$('#pgBody').innerHTML='아직 프로그램매매 자료가 없습니다. 감시 중이면 1분 안에 들어옵니다.';return;}
   const W=Math.min(640,($('#sheet').clientWidth||340)-30);
   const iv=p.inv,IP=p.inv_pts||[],IC={ind:'#ffd166',frgn:'#3ddc97',orgn:'#c084fc'};
-  const box=(lab,v,col,sub)=>`<div style="flex:1;min-width:70px;background:#111a2a;border-radius:10px;padding:7px 8px;border-top:3px solid ${col}"><div class="mu" style="font-size:11.5px;white-space:nowrap">${lab}</div><div style="font-weight:800;font-size:15px" class="${cls(v)}">${v==null?'-':qf(v)}</div>${sub?`<div class="mu" style="font-size:11px">${sub}</div>`:''}</div>`;
+  const narrow=($('#sheet').clientWidth||360)<420;
+  const box=(lab,v,col)=>`<div style="min-width:0;background:#111a2a;border-radius:9px;padding:6px 5px;border-top:3px solid ${col};overflow:hidden"><div class="mu" style="font-size:${narrow?10.5:11.5}px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${lab}</div><div style="font-weight:800;font-size:${narrow?13:15}px;white-space:nowrap;letter-spacing:-.3px" class="${cls(v)}">${v==null?'-':(narrow?qk(v):qf(v))}</div></div>`;
   const lines=iv?[{pts:IP.map(x=>[x[0],x[1]]),color:IC.ind},{pts:IP.map(x=>[x[0],x[2]]),color:IC.frgn},{pts:IP.map(x=>[x[0],x[3]]),color:IC.orgn}]:[];
   $('#pgBody').innerHTML=`<div style="color:var(--tx)">
    <div class="mu" style="margin-bottom:6px">오늘 누적 순매수 (주)</div>
-   <div style="display:flex;gap:6px;flex-wrap:wrap">${box('🏭 프로그램',p.net,'#ff5d5d',`1분 ${p.d1!=null?qf(p.d1):'-'} · 5분 ${p.d5!=null?qf(p.d5):'-'}`)}${box('👤 개인',iv&&iv.ind,IC.ind)}${box('🌏 외국인',iv&&iv.frgn,IC.frgn)}${box('🏢 기관',iv&&iv.orgn,IC.orgn)}</div>
+   <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px">${box('🏭 프로그램',p.net,'#ff5d5d')}${box('👤 개인',iv&&iv.ind,IC.ind)}${box('🌏 외국인',iv&&iv.frgn,IC.frgn)}${box('🏢 기관',iv&&iv.orgn,IC.orgn)}</div>
+   <div class="mu" style="font-size:12px;margin-top:4px">프로그램 최근 1분 <b class="${cls(p.d1)}">${p.d1!=null?qf(p.d1):'-'}</b> · 5분 <b class="${cls(p.d5)}">${p.d5!=null?qf(p.d5):'-'}</b></div>
    <div class="kv" style="display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0">프로그램 매수 <b>${f(p.buy)}</b> 매도 <b>${f(p.sell)}</b> 순매수금액 <b class="${cls(p.amt)}">${qf(p.amt)}백만원</b></div>
    ${candleSvg(p.candles,W,230,{axis:true,lines})}
    <div class="legend" style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;margin-top:4px"><span><b style="color:#ff5d5d">▮</b><b style="color:#4f9dff">▮</b> 프로그램 1분 캔들</span><span><b style="color:${IC.ind}">━</b> 개인</span><span><b style="color:${IC.frgn}">━</b> 외국인</span><span><b style="color:${IC.orgn}">━</b> 기관</span></div>
@@ -826,8 +879,9 @@ async function condQ(name){openSheet(`<h3>❓ ${esc(name)}</h3><div id="cqBody" 
  catch(e){$('#cqBody').textContent='분석 실패';}}
 
 /* ───── 버전 · 업데이트 내역 ───── */
-const UI_VER='4.0.0';
+const UI_VER='4.1.0';
 const RELEASES=[
+ {v:'4.1.0',d:'2026-12-23',items:['⭐ 감시 탭: 관심종목을 지수 바로 아래로','🏭 종목 줄: 프로그램 · 외인 · 기관 순매수 (1분·5분 대신)','📖 관심종목에서 저장된 스토리를 골라 바로 시작','폴드 전면 화면: 프로그램 상세의 프로그램·개인·외국인·기관 한 줄','☁️ Firebase 백업·불러오기: 설정 · 스토리 · 당일 매매와 수익률 · 조건검색 기록']},
  {v:'4.0.0',d:'2026-12-22',items:['🇺🇸 미국주식용 앱 추가 (흰 화면 · 따로 설치 · 국내 앱과 동시 사용 가능)','미국: 키움 REST 미국주식 시세·주문·잔고·조건검색(영웅문Global) · 정규장 + 주간거래 매매','미국: 지수는 SPY·QQQ·DIA ETF로 대신 · 지정가(빠른지정가) 주문 · 안 잡힌 주문 자동 취소','국내 앱은 기능 변화 없음']},
  {v:'3.9.2',d:'2026-12-22',items:['🏭 프로그램매매 상세에 👤개인 · 🌏외국인 · 🏢기관 오늘 누적 순매수 추가','프로그램 1분 캔들 그래프에 개인·외국인·기관 순매수 선을 함께 그림']},
  {v:'3.9.1',d:'2026-12-22',items:['⭐ 관심종목에도 🏭 프로그램매매 현황 (누적 순매수 · 1분 · 5분 · 1분 캔들, 누르면 큰 차트)','빌드 도구(checkout · upload-artifact) 새 버전으로 — Node.js 20 경고 줄임']},

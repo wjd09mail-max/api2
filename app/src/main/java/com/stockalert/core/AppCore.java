@@ -25,8 +25,8 @@ import java.util.Map;
 
 /** 앱 본체: 설정 + 카카오 + 엔진 + 내장 웹서버(127.0.0.1) */
 public final class AppCore {
-    public static final String VERSION = "4.0.0";
-    public static final String BUILD_DATE = "2026-12-22";
+    public static final String VERSION = "4.1.0";
+    public static final String BUILD_DATE = "2026-12-23";
     public final Store cfg;
     public final Kakao kakao;
     public final Engine engine;
@@ -38,6 +38,7 @@ public final class AppCore {
     public final Analysis analysis;
     public final Program program;
     public final History history;
+    public final Cloud cloud;
     private final Map<String, String> pages = new HashMap<>();
     public final Kakao.Notifier notifier;
     public final String token;          // 내장 웹서버 접근 토큰 (다른 앱의 접근 차단)
@@ -63,6 +64,7 @@ public final class AppCore {
         program.story = story;
         trader.program = program;
         this.history = new History(engine, account, cfg);
+        this.cloud = new Cloud(cfg, engine, trader, story, account);
         this.page = pageHtml;
         byte[] b = new byte[18];
         new SecureRandom().nextBytes(b);
@@ -559,6 +561,33 @@ public final class AppCore {
             }
             case "/api/cond_analysis":
                 return history.condAnalysis(Json.s(b.get("name")));
+            case "/api/cloud/settings": {
+                synchronized (cfg.lock) {
+                    Map<String, Object> f = cfg.sec("firebase");
+                    for (String k : new String[]{"db_url", "email"}) if (b.containsKey(k)) f.put(k, Json.s(b.get(k)).trim());
+                    for (String k : new String[]{"api_key", "password"}) if (!Json.s(b.get(k)).trim().isEmpty()) f.put(k, Json.s(b.get(k)).trim());
+                    if (b.containsKey("auto")) f.put("auto", Json.b(b.get("auto")));
+                    cfg.save();
+                }
+                return new Object[]{true, "☁️ Firebase 설정 저장됨"};
+            }
+            case "/api/cloud/test":
+                return cloud.test();
+            case "/api/cloud/backup":
+                return cloud.backup();
+            case "/api/cloud/list":
+                return cloud.list();
+            case "/api/cloud/day":
+                return cloud.day(Json.s(b.get("day")));
+            case "/api/cloud/restore": {
+                Object[] r = cloud.restore(Json.s(b.get("day")), Json.arr(b.get("parts")));
+                if ((Boolean) r[0]) {
+                    trader.reload();
+                    story.reload();
+                    if (engine.connected) engine.applyWatchlist();
+                }
+                return r;
+            }
             case "/api/cond_memo": {
                 String nm = Json.s(b.get("name")).trim();
                 if (nm.isEmpty()) return new Object[]{false, "조건식 이름이 없습니다"};
@@ -747,6 +776,7 @@ public final class AppCore {
         s.put("alerts", cfg.copy("alerts"));
         s.put("trade", trader.snapshot());
         s.put("story", story.snapshot());
+        s.put("cloud", cloud.view());
         s.put("trade_cfg", cfg.copy("trade"));
         s.put("stock_alerts", cfg.copy("stock_alerts"));
         s.put("index_alerts", cfg.copy("index_alerts"));

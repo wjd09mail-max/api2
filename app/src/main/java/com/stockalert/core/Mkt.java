@@ -210,7 +210,7 @@ public final class Mkt {
             if (a < 1) while (t.endsWith("0") && t.length() - t.indexOf('.') > 3) t = t.substring(0, t.length() - 1);
             return (v < 0 ? "-$" : "$") + t;
         }
-        return px(v) + "원";
+        return String.format(Locale.KOREA, "%,.0f", v) + "원";
     }
 
     public static String unit() {
