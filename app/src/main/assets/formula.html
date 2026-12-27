@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>조건식 만들기</title>
+<style>
+:root{--bg:#0e131d;--card:#161e2d;--line:#263149;--tx:#e8edf7;--mu:#8592ad;--ac:#4f8cff;--up:#ff5d5d;--dn:#4f9dff;--ok:#3ddc97;--warn:#ffb020;--in:#0f1624;--sub:#111a2a}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,"Noto Sans KR","Malgun Gothic",sans-serif;font-size:15px}
+header{position:sticky;top:0;z-index:5;background:#0e131dee;backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:8px 10px 0}
+.hr{display:flex;align-items:center;gap:8px}header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{display:flex;gap:2px;margin-top:8px;overflow-x:auto}.tabs button{flex:1;background:none;border-radius:9px 9px 0 0;padding:8px 4px;color:var(--mu);font-weight:700;white-space:nowrap;font-size:13.5px}
+.tabs button.on{color:var(--tx);background:var(--card);box-shadow:inset 0 -3px 0 var(--ac)}
+a.back,button,select{background:#26324b;color:var(--tx);border:0;border-radius:9px;padding:8px 11px;font-size:14px;text-decoration:none;font-family:inherit}
+button{cursor:pointer}button.pri{background:var(--ac);color:#fff}button.red{background:#c0392b;color:#fff}button.sm{padding:6px 6px;font-size:12.5px;white-space:nowrap}.acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-top:8px}.acts button{padding:7px 2px;font-size:12px;overflow:hidden;text-overflow:ellipsis}button:disabled{opacity:.5}
+input,textarea{background:var(--in);color:var(--tx);border:1px solid var(--line);border-radius:9px;padding:8px 9px;font-size:14.5px;width:100%;font-family:inherit}
+select{width:100%}label{display:block;font-size:12.5px;color:var(--mu);margin:8px 0 3px}
+main{padding:10px 10px 60px;max-width:900px;margin:0 auto}section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+h2{font-size:15px;margin:0 0 6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.sp{flex:1}
+.mu{color:var(--mu);font-size:13px}.up{color:var(--up)}.dn{color:var(--dn)}.okc{color:var(--ok)}.warnc{color:var(--warn)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.row>*{flex:1;min-width:0}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 8px}
+.it{background:var(--sub);border:1px solid var(--line);border-radius:12px;padding:9px;margin-top:8px}
+.it .hd{display:flex;align-items:center;gap:8px}.it .id{width:30px;height:30px;border-radius:9px;background:var(--ac);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:0 0 30px}
+.it .hd select{flex:1}.desc{font-size:12.5px;color:var(--mu);margin-top:6px;line-height:1.45}.desc b{color:var(--tx)}
+.hero{font-size:12px;margin-top:4px;color:#9cc2ff}.lab{font-size:13px;margin-top:6px;font-weight:700}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--sub);border:1px solid var(--line);border-radius:20px;padding:4px 9px;margin:3px 4px 0 0;font-size:13px}
+.chip b{cursor:pointer;color:var(--mu)}
+table{width:100%;border-collapse:collapse;font-size:13px}th{color:var(--mu);font-weight:600;text-align:right;padding:6px 4px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{text-align:right;padding:6px 4px;border-bottom:1px solid #1d263a;white-space:nowrap}th:first-child,td:first-child{text-align:left}.tbl{overflow-x:auto}
+td.wrap{white-space:normal}
+.prog{height:8px;border-radius:5px;background:#26324b;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--ac);width:0}
+.bar{display:inline-block;height:8px;border-radius:4px;background:var(--ac);vertical-align:middle}
+.badge{font-size:11.5px;padding:2px 7px;border-radius:9px;background:#26324b;color:var(--mu);white-space:nowrap}.badge.on{background:#16301f;color:#7fe0a5}
+.sw{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:14px}.sw input{width:22px;height:22px;flex:0 0 22px;accent-color:var(--ac)}
+pre{white-space:pre-wrap;font-size:12.5px;background:var(--in);border:1px solid var(--line);border-radius:9px;padding:9px;margin:6px 0;font-family:inherit;line-height:1.5}
+.err{color:#ff8a8d;font-size:13px;margin-top:6px}.empty{color:var(--mu);text-align:center;padding:18px 8px}
+.res{margin-top:4px}.sr .it{cursor:pointer}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#26324b;color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;display:none;z-index:20;max-width:90%}
+#modal{position:fixed;inset:0;background:#0008;display:none;z-index:15;align-items:flex-end;justify-content:center}#modal.on{display:flex}
+#mbox{background:var(--card);width:100%;max-width:700px;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px}
+svg text{font-family:inherit}
+body.light{--bg:#f4f6fa;--card:#fff;--line:#dfe4ee;--tx:#182033;--mu:#66728a;--ac:#2563eb;--up:#e0393e;--dn:#1f6feb;--ok:#16a34a;--warn:#b26b00;--in:#fff;--sub:#f4f7fb}
+body.light header{background:#ffffffee}body.light a.back,body.light button,body.light select{background:#e9eef6;color:#1c2740}body.light button.pri{background:var(--ac);color:#fff}body.light button.red{background:#e0393e;color:#fff}
+body.light td{border-bottom-color:#edf0f5}body.light .badge{background:#eef2f8}body.light .badge.on{background:#e3f5e9;color:#166534}body.light .hero{color:#1d4ed8}body.light .prog{background:#e4e9f2}body.light .tabs button.on{background:#fff}
+body.light #toast{background:#1f2a40}
+</style>
+</head>
+<body>
+<header><div class="hr"><a class="back" id="back" href="/">← 앱</a><h1>🛠 조건식 만들기</h1><span class="badge" id="conn"></span></div>
+<div class="tabs"><button data-tab="build" class="on">🛠 만들기</button><button data-tab="bt">🧪 검증</button><button data-tab="ext">🔬 공통조건</button><button data-tab="mine">📂 내 조건식</button></div></header>
+<main>
+<!-- ───── 만들기 ───── -->
+<section id="s-build" class="on">
+ <div class="card">
+  <div class="g2"><div><label>조건식 이름</label><input id="f_name" placeholder="예: 거래량 터진 정배열"></div>
+   <div><label>봉 단위</label><select id="f_tf"><option value="d">일봉</option><option value="m1">1분봉</option><option value="m3">3분봉</option><option value="m5">5분봉</option><option value="m10">10분봉</option><option value="m15">15분봉</option><option value="m30">30분봉</option><option value="m60">60분봉</option></select></div></div>
+  <div class="mu" style="margin-top:6px">영웅문 조건검색과 같은 방식입니다: 항목(A, B, C…)을 하나씩 넣고, 아래 <b>조합식</b>으로 묶습니다. 일봉은 하루 한 개 봉, 분봉은 키움이 주는 최근 며칠치만 씁니다.</div>
+ </div>
+ <div class="card"><h2>항목 <span class="sp"></span><span class="mu" id="f_cnt"></span></h2><div id="f_items"></div>
+  <div class="row"><button id="addItem">＋ 항목 추가</button></div></div>
+ <div class="card"><h2>조합식 <span class="sp"></span><button class="sm" id="autoExpr">자동 (모두 and)</button></h2>
+  <input id="f_expr" placeholder="예: A and B and (C or D)" autocomplete="off" autocapitalize="characters">
+  <div class="row" style="margin-top:6px"><button class="sm" data-ins=" and ">and 그리고</button><button class="sm" data-ins=" or ">or 또는</button><button class="sm" data-ins=" not ">not 아님</button><button class="sm" data-ins="(">(</button><button class="sm" data-ins=")">)</button></div>
+  <div class="mu" style="margin-top:6px"><b>and</b> = 둘 다 만족, <b>or</b> = 하나만 만족, <b>not</b> = 만족하지 않음. 괄호로 먼저 계산할 묶음을 정합니다 (영웅문 조합식과 같음).</div>
+  <div id="f_check" class="res"></div>
+  <label>메모</label><textarea id="f_memo" rows="2" placeholder="이 조건식의 생각·사용법"></textarea>
+ </div>
+ <div class="card"><h2>저장 · 사용</h2>
+  <div class="row"><button class="pri" id="save">💾 저장</button><button id="newF">새 조건식</button></div>
+  <div class="row"><button id="toBt">🧪 이 조건식 검증</button><button id="guide">📋 영웅문 안내</button></div>
+  <label>🔍 지금 검색할 종목 범위</label><div id="u_scan"></div>
+  <div class="row"><button id="scan">🔍 지금 검색</button></div>
+  <div id="scanRes" class="res"></div>
+ </div>
+</section>
+<!-- ───── 검증 ───── -->
+<section id="s-bt">
+ <div class="card"><h2>🧪 조건식 검증 (기간 백테스트)</h2>
+  <label>검증할 조건식</label><select id="bt_f"></select>
+  <div class="g2"><div><label>시작일</label><input id="bt_from" type="date"></div><div><label>종료일</label><input id="bt_to" type="date"></div></div>
+  <label>검사할 종목 범위</label><div id="u_bt"></div>
+  <div class="g2"><div><label>사는 시점</label><select id="bt_entry"><option value="next_open">신호 다음 봉 시가</option><option value="close">신호 봉 종가</option></select></div>
+   <div><label>보유 기간 (봉, 쉼표로)</label><input id="bt_holds" value="1,3,5,10" inputmode="numeric"></div></div>
+  <div class="g2"><div><label>수수료+세금 (%, 왕복)</label><input id="bt_cost" value="0.25" inputmode="decimal"></div>
+   <div><label>&nbsp;</label><div class="sw" style="margin-top:0"><input type="checkbox" id="bt_first" checked><span>연속 신호는 첫날만</span></div></div></div>
+  <div class="row"><button class="pri" id="btRun">▶ 검증 시작</button></div>
+  <div class="mu" style="margin-top:6px">기간 동안 매일(분봉은 매 봉) 조건식을 계산해 만족한 종목을 샀다고 치고, 보유 기간 뒤 종가로 판 수익률을 셉니다. 종목 범위는 <b>오늘 기준 목록</b>이라 그 사이 상장폐지된 종목은 빠집니다(실제보다 좋게 나올 수 있음).</div>
+ </div>
+ <div id="btOut"></div>
+</section>
+<!-- ───── 공통조건 ───── -->
+<section id="s-ext">
+ <div class="card"><h2>🔬 선택 종목 공통 조건 찾기</h2>
+  <div class="mu">고른 종목들이 기간 안에서 <b>크게 오르기 직전</b>(또는 지정한 날)에 공통으로 가졌던 조건을 찾아 조건식으로 만듭니다.</div>
+  <label>종목 (2개 이상)</label><input id="ex_q" placeholder="종목명·코드 검색" autocomplete="off"><div id="ex_sr" class="sr"></div>
+  <div id="ex_chips" style="margin-top:6px"></div>
+  <div class="row"><button class="sm" id="exWatch">⭐ 관심종목</button><button class="sm" id="exDet">🔎 오늘 검출</button><button class="sm" id="exHeld">💼 보유</button><button class="sm" id="exClear">비우기</button></div>
+  <div class="g2"><div><label>분석 시작일</label><input id="ex_from" type="date"></div><div><label>분석 종료일</label><input id="ex_to" type="date"></div></div>
+  <div class="g2"><div><label>찾는 방식</label><select id="ex_mode"><option value="start">급등 첫날 공통점</option><option value="surge">급등 전날 공통점</option><option value="date">지정일 공통점</option></select></div>
+   <div id="ex_hbox"><label>급등 = 이후 며칠 안 (일)</label><input id="ex_h" value="5" inputmode="numeric"></div><div id="ex_rbox" style="display:none"><label>기준일</label><input id="ex_ref" type="date"></div></div>
+  <label>지지율 기준 (고른 종목 중 몇 % 이상이 만족) <b id="ex_sv">70%</b></label><input id="ex_sup" type="range" min="40" max="100" step="5" value="70" style="padding:0">
+  <div class="row"><button class="pri" id="exRun">▶ 공통 조건 찾기</button></div>
+  <div class="mu" style="margin-top:6px">종목마다 기간 안에서 N일 안에 가장 크게 오른 구간을 찾습니다. <b>급등 첫날</b> = 그 상승이 시작된 날(거래량 폭발·장대양봉 같은 ‘신호’ 찾기, 그날 종가에 사는 조건식), <b>급등 전날</b> = 오르기 전날(미리 알 수 있는 ‘준비 상태’ 찾기). <b>배수</b>는 그 조건이 기준일에 나타난 비율이 평소(같은 종목들의 다른 날)보다 몇 배 많은지입니다. 배수가 클수록 “그 순간만의 특징”입니다.</div>
+ </div>
+ <div id="exOut"></div>
+</section>
+<!-- ───── 내 조건식 ───── -->
+<section id="s-mine">
+ <div class="card"><h2>📂 내 조건식 <span class="sp"></span><button class="sm" id="expAll">📤 전체 내보내기</button></h2><div id="mineList"></div>
+  <div class="mu" style="margin-top:8px"><b>실시간 감시</b>를 켜면 앱이 장중에 정한 주기마다 조건식을 계산해, 키움 조건검색처럼 감시 탭에 <b>🛠 이름</b> 그룹으로 편입·이탈을 보여 주고 카톡 알림을 보냅니다. <b>자동매수</b>까지 켜면 매매 탭 설정대로 새로 편입된 종목을 삽니다 (첫 검색 목록은 사지 않음 · 영웅문 조건검색과 같음).</div></div>
+ <div class="card"><h2>📥 가져오기</h2>
+  <input type="file" id="imFile" accept=".json,application/json,text/plain" style="padding:6px">
+  <label>또는 내보낸 내용 붙여넣기</label><textarea id="imText" rows="3" placeholder='{"kind":"formulas", ...}'></textarea>
+  <div class="row"><button id="imRun">📥 가져오기</button></div></div>
+</section>
+</main>
+<div id="modal"><div id="mbox"></div></div>
+<div id="toast"></div>
+<script>
+const PIN=new URLSearchParams(location.search).get('t')||'';
+document.getElementById('back').href='/?t='+encodeURIComponent(PIN);
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pc=v=>v==null?'-':(v>0?'+':'')+Number(v).toFixed(2)+'%';
+const cls=v=>v>0?'up':v<0?'dn':'';
+const nf=(n,d=0)=>n==null?'-':Number(n).toLocaleString('ko-KR',{maximumFractionDigits:d,minimumFractionDigits:d});
+const inApp=/; wv\)/.test(navigator.userAgent);
+let US=document.body.classList.contains('light'),CAT=[],LIST=[],F=null,EXC=[];
+async function api(p,b){const o={method:b===undefined?'GET':'POST',headers:{'X-PIN':PIN,'Content-Type':'application/json'}};if(b!==undefined)o.body=JSON.stringify(b);
+ try{const r=await fetch(p,o);return await r.json();}catch(e){return {ok:false,msg:'앱 서버 연결 실패'};}}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600);}
+function modal(h){$('#mbox').innerHTML=h;$('#modal').classList.add('on');}
+function closeM(){$('#modal').classList.remove('on');}
+$('#modal').onclick=e=>{if(e.target.id==='modal'||e.target.dataset.close!=null)closeM();};
+const ymd=d=>d.toISOString().slice(0,10),daysAgo=n=>ymd(new Date(Date.now()+9*3600e3-n*86400e3));
+function save(kind,how){if(inApp)location.href=`app://save?kind=${encodeURIComponent(kind)}&act=${how||'share'}`;else window.open(`/api/report/x?kind=${encodeURIComponent(kind)}&t=${encodeURIComponent(PIN)}`);}
+
+// ───── 탭 ─────
+function tab(t){$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$$('section').forEach(s=>s.classList.toggle('on',s.id==='s-'+t));
+ if(t==='mine')loadList();if(t==='bt')fillBtSel();window.scrollTo(0,0);}
+$$('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+
+// ───── 종목 범위 ─────
+function uBox(id,def){const u=Object.assign({kind:'top',n:300,codes:''},def||{});
+ $(id).innerHTML=`<div class="g2"><select class="u_kind">${US?'':'<option value="top">거래대금 상위 N종목</option><option value="k200">코스피200 + 코스닥150</option>'}<option value="watch">관심·검출·보유 종목</option><option value="custom">직접 입력</option></select><input class="u_n" inputmode="numeric" placeholder="N" value="${u.n}"></div><input class="u_codes" placeholder="${US?'NVDA, AAPL':'005930, 000660'}" value="${esc(u.codes)}" style="margin-top:6px">`;
+ const k=$(id+' .u_kind');k.value=US&&(u.kind==='top'||u.kind==='k200')?'watch':u.kind;const upd=()=>{$(id+' .u_n').style.display=k.value==='top'?'':'none';$(id+' .u_codes').style.display=k.value==='custom'?'':'none';};k.onchange=upd;upd();}
+function uGet(id){return {kind:$(id+' .u_kind').value,n:+$(id+' .u_n').value||300,codes:$(id+' .u_codes').value,skip_etf:true};}
+
+// ───── 만들기 ─────
+const catOf=t=>CAT.find(c=>c.t===t);
+function blank(){return {id:'',name:'',tf:'d',tic:5,items:[{id:'A',t:'volr',p:{},ago:0}],expr:'',memo:'',universe:{kind:US?'watch':'top',n:300}};}
+function defP(t){const c=catOf(t),p={};(c.params||[]).forEach(x=>p[x.k]=x.def);return p;}
+function setF(f){F=JSON.parse(JSON.stringify(f));F.items.forEach(it=>{const c=catOf(it.t);if(c)(c.params||[]).forEach(x=>{if(it.p[x.k]===undefined)it.p[x.k]=x.def;});});
+ $('#f_name').value=F.name||'';$('#f_tf').value=F.tf==='m'?'m'+(F.tic||5):'d';if(!$('#f_tf').value)$('#f_tf').value='m5';$('#f_expr').value=F.expr||'';$('#f_memo').value=F.memo||'';
+ uBox('#u_scan',F.universe);renderItems();check();}
+function relabel(){F.items.forEach((it,i)=>it.id=String.fromCharCode(65+i));}
+function renderItems(){const cats=[...new Set(CAT.map(c=>c.cat))];
+ $('#f_items').innerHTML=F.items.map((it,i)=>{const c=catOf(it.t)||{params:[]};
+  const opts=cats.map(g=>`<optgroup label="${g}">${CAT.filter(x=>x.cat===g).map(x=>`<option value="${x.t}" ${x.t===it.t?'selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('');
+  const ps=(c.params||[]).map(p=>p.type==='sel'?`<div><label>${esc(p.label)}</label><select data-i="${i}" data-k="${p.k}">${p.opts.map(o=>`<option value="${o[0]}" ${String(it.p[p.k])===String(o[0])?'selected':''}>${esc(o[1])}</option>`).join('')}</select></div>`
+   :`<div><label>${esc(p.label)}</label><input data-i="${i}" data-k="${p.k}" inputmode="decimal" value="${it.p[p.k]==null?'':esc(it.p[p.k])}" placeholder="비우면 제한 없음"></div>`).join('');
+  return `<div class="it"><div class="hd"><span class="id">${it.id}</span><select data-i="${i}" data-type>${opts}</select><button class="sm red" data-del="${i}">✕</button></div>
+   <div class="g3">${ps}<div><label>기준봉 (n봉 전)</label><input data-i="${i}" data-ago inputmode="numeric" value="${it.ago||0}"></div></div>
+   <div class="lab" id="lab${i}"></div><div class="desc">${esc(c.desc||'')}</div><div class="hero">영웅문 검색어: ${esc(c.hero||'')}</div></div>`;}).join('');
+ $('#f_cnt').textContent=F.items.length+'개';}
+$('#f_items').addEventListener('change',e=>{const el=e.target,i=+el.dataset.i;if(isNaN(i))return;
+ if(el.dataset.type!=null){F.items[i].t=el.value;F.items[i].p=defP(el.value);renderItems();}
+ else if(el.dataset.ago!=null)F.items[i].ago=+el.value||0;else if(el.dataset.k)F.items[i].p[el.dataset.k]=el.value;check();});
+$('#f_items').addEventListener('input',e=>{const el=e.target,i=+el.dataset.i;if(isNaN(i)||el.tagName!=='INPUT')return;if(el.dataset.ago!=null)F.items[i].ago=+el.value||0;else F.items[i].p[el.dataset.k]=el.value;check();});
+$('#f_items').addEventListener('click',e=>{const d=e.target.dataset.del;if(d==null)return;if(F.items.length<=1){toast('항목은 하나 이상');return;}
+ const old=F.items[+d].id;F.items.splice(+d,1);relabel();if($('#f_expr').value.trim())toast(`${old} 를 지웠습니다. 조합식을 확인하세요`);renderItems();check();});
+$('#addItem').onclick=()=>{if(F.items.length>=26)return;F.items.push({id:'',t:'ma_arr',p:defP('ma_arr'),ago:0});relabel();
+ const e=$('#f_expr');if(e.value.trim())e.value=e.value.trim()+' and '+F.items[F.items.length-1].id;renderItems();check();};
+$('#autoExpr').onclick=()=>{$('#f_expr').value=F.items.map(x=>x.id).join(' and ');check();};
+$$('[data-ins]').forEach(b=>b.onclick=()=>{const e=$('#f_expr');e.value=(e.value+b.dataset.ins).replace(/\s+/g,' ');e.focus();check();});
+['#f_name','#f_expr','#f_memo'].forEach(s=>$(s).addEventListener('input',check));$('#f_tf').onchange=check;
+function readF(){const tf=$('#f_tf').value;F.name=$('#f_name').value.trim();F.tf=tf==='d'?'d':'m';F.tic=tf==='d'?5:+tf.slice(1);F.expr=$('#f_expr').value.trim();F.memo=$('#f_memo').value;F.universe=uGet('#u_scan');return F;}
+let ckT;function check(){clearTimeout(ckT);ckT=setTimeout(async()=>{const r=await api('/api/formula/check',{f:readF()});
+ ((r.data&&r.data.labels)||[]).forEach((l,i)=>{const el=$('#lab'+i);if(el)el.textContent='→ '+l;});
+ const ex=F.expr||F.items.map(x=>x.id).join(' and ');
+ $('#f_check').innerHTML=r.ok?`<div class="okc" style="font-size:13px;margin-top:6px">✓ ${esc(ex)}</div>`:`<div class="err">⚠️ ${esc(r.msg)}</div>`;},250);}
+$('#save').onclick=async()=>{const r=await api('/api/formula/save',{f:readF()});toast(r.msg);if(r.ok){F.id=r.data.id;}};
+$('#newF').onclick=()=>{setF(blank());toast('새 조건식');};
+$('#toBt').onclick=()=>{readF();tab('bt');$('#bt_f').value='__cur';};
+$('#guide').onclick=async()=>{const r=await api('/api/formula/check',{f:readF()});if(!r.ok){toast('⚠️ '+r.msg);return;}
+ modal(`<h2>📋 영웅문에서 따라 만들기</h2><pre id="gtxt">${esc(r.data.guide)}</pre><div class="row"><button class="pri" id="gcopy">복사</button>${F.id?'<button id="gsave">📄 파일로 저장</button>':''}<button data-close>닫기</button></div>${F.id?'':'<div class="mu">파일로 저장하려면 먼저 💾 저장하세요.</div>'}`);
+ $('#gcopy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(r.data.guide).then(()=>toast('복사됨'),()=>toast('길게 눌러 복사하세요'));};
+ const gs=$('#gsave');if(gs)gs.onclick=()=>save('fguide_'+F.id);};
+$('#scan').onclick=async()=>{const r=await api('/api/formula/scan',{f:readF(),universe:uGet('#u_scan')});toast(r.msg);if(r.ok)poll();};
+
+// ───── 작업 진행 ─────
+let pollT=null;
+async function poll(){clearTimeout(pollT);const r=await api('/api/formula/job',{});const j=r.data||{};
+ const box={scan:'#scanRes',bt:'#btOut',ext:'#exOut'}[j.kind];
+ if(box){if(!j.finished){$(box).innerHTML=`<div class="card"><h2>⏳ ${esc(j.title)} <span class="sp"></span><button class="sm" id="cancel">취소</button></h2><div class="mu">${esc(j.msg)} · ${j.sec}초</div><div class="prog"><i style="width:${j.total?Math.round(j.done*100/j.total):3}%"></i></div></div>`;
+   $('#cancel').onclick=()=>api('/api/formula/cancel',{});pollT=setTimeout(poll,1000);return;}
+  if(!j.ok){$(box).innerHTML=`<div class="card err">⚠️ ${esc(j.msg)}</div>`;return;}
+  ({scan:showScan,bt:showBt,ext:showExt})[j.kind](j.result,j);}}
+
+function showScan(R){$('#scanRes').innerHTML=`<div class="mu" style="margin-top:8px">${esc((R.notes||[]).join(' · '))} · 검사 ${nf(R.checked)}종목 → <b>${R.hits.length}종목</b></div>`+
+ (R.hits.length?`<div class="tbl"><table><tr><th>종목</th><th>현재가</th><th>등락</th><th>거래대금</th></tr>${R.hits.slice(0,200).map(h=>`<tr><td><b>${esc(h.name)}</b> <span class="mu">${h.code}</span></td><td>${nf(h.price,US?2:0)}</td><td class="${cls(h.rate)}">${pc(h.rate)}</td><td>${US?'$'+nf(h.amt/1e6,1)+'M':nf(h.amt/1e8)+'억'}</td></tr>`).join('')}</table></div>`:'<div class="empty">조건을 만족하는 종목이 없습니다</div>');}
+
+// ───── 검증 ─────
+function fillBtSel(){api('/api/formula/list',{}).then(r=>{LIST=(r.data&&r.data.formulas)||[];const cur=$('#bt_f').value;
+ $('#bt_f').innerHTML=`<option value="__cur">✏️ 만들기 탭의 조건식${F&&F.name?' ('+esc(F.name)+')':''}</option>`+LIST.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join('');if(cur)$('#bt_f').value=cur;});}
+$('#btRun').onclick=async()=>{const sel=$('#bt_f').value;const f=sel==='__cur'?readF():LIST.find(x=>x.id===sel);if(!f){toast('조건식을 고르세요');return;}
+ const holds=$('#bt_holds').value.split(/[,\s]+/).map(Number).filter(x=>x>0);
+ const r=await api('/api/formula/backtest',{f,from:$('#bt_from').value,to:$('#bt_to').value,universe:uGet('#u_bt'),entry:$('#bt_entry').value,holds,cost:+$('#bt_cost').value,first_only:$('#bt_first').checked});
+ toast(r.msg);if(r.ok)poll();};
+function dayChart(days){if(!days.length)return '';const W=360,H=120,P=24;const mx=Math.max(...days.map(d=>d[1]),1);const bw=Math.max(1,(W-P)/days.length);
+ const ra=days.map(d=>d[2]).filter(x=>x!=null);const am=Math.max(1,...ra.map(Math.abs));
+ let s=`<svg viewBox="0 0 ${W} ${H+16}" width="100%"><line x1="${P}" y1="${H/2}" x2="${W}" y2="${H/2}" stroke="#232d43"/>`;
+ days.forEach((d,i)=>{const x=P+i*bw,h=d[1]/mx*(H/2-4);s+=`<rect x="${x}" y="${H-h}" width="${Math.max(1,bw-1)}" height="${h}" fill="#4f8cff55"/>`;
+  if(d[2]!=null){const y=H/2-d[2]/am*(H/2-6);s+=`<circle cx="${x+bw/2}" cy="${y}" r="${bw>4?2.4:1.6}" fill="${d[2]>=0?'#ff5d5d':'#4f9dff'}"/>`;}});
+ s+=`<text x="2" y="10" font-size="9" fill="#8592ad">+${am.toFixed(0)}%</text><text x="2" y="${H/2+3}" font-size="9" fill="#8592ad">0%</text><text x="2" y="${H}" font-size="9" fill="#8592ad">${mx}건</text>`;
+ s+=`<text x="${P}" y="${H+13}" font-size="9" fill="#8592ad">${days[0][0].slice(2)}</text><text x="${W}" y="${H+13}" font-size="9" fill="#8592ad" text-anchor="end">${days[days.length-1][0].slice(2)}</text></svg>`;return s;}
+function showBt(R){const u=R.minute?'봉':'일';const main=R.stats[R.main]||{};const b=R.base||{};
+ const better=main.avg!=null&&b.avg!=null?main.avg-b.avg:null;
+ $('#btOut').innerHTML=`<div class="card"><h2>📊 결과 <span class="sp"></span><button class="sm" id="btX">📥 엑셀</button></h2>
+  <div class="mu">${esc((R.notes||[]).join(' · '))} · ${R.from}~${R.to} · 검사 ${nf(R.checked)}종목 · 신호 <b>${nf(R.total_signals)}건</b> · ${R.next_open?'다음 봉 시가 매수':'신호 봉 종가 매수'} · 비용 ${R.cost}%${R.first_only?' · 연속 신호 첫날만':''}</div>
+  <div class="tbl" style="margin-top:6px"><table><tr><th>보유</th><th>건수</th><th>승률</th><th>평균</th><th>중앙</th><th>최대↑평균</th><th>최대↓평균</th><th>손익비</th></tr>
+  ${R.stats.map((s,i)=>`<tr${i===R.main?' style="font-weight:700"':''}><td>${s.hold}${u}</td><td>${nf(s.n)}</td><td>${s.n?nf(s.win,1)+'%':'-'}</td><td class="${cls(s.avg)}">${pc(s.avg)}</td><td class="${cls(s.med)}">${pc(s.med)}</td><td class="up">${pc(s.avg_max)}</td><td class="dn">${pc(s.avg_min)}</td><td>${s.pf!=null?nf(s.pf,2):'-'}</td></tr>`).join('')}</table></div>
+  <div class="mu" style="margin-top:8px">비교: 같은 종목들을 <b>아무 날</b>이나 샀을 때 ${main.hold||''}${u} 평균 <b class="${cls(b.avg)}">${pc(b.avg)}</b> · 승률 ${b.n?nf(b.win,1)+'%':'-'}
+   ${better!=null?` → 조건식이 <b class="${cls(better)}">${better>=0?'+':''}${better.toFixed(2)}%p ${better>=0?'좋음':'나쁨'}</b>`:''}</div>
+  <h2 style="margin-top:12px">날짜별 신호 <span class="mu">막대 = 신호 수 · 점 = 그날 신호의 ${main.hold||''}${u} 평균</span></h2>${dayChart(R.days)}</div>
+  <div class="card"><h2>신호 목록 <span class="mu">최근 ${Math.min(R.signals.length,400)}건</span></h2><div class="tbl"><table><tr><th>날짜</th><th>종목</th><th>진입가</th>${R.holds.map(h=>`<th>${h}${u}</th>`).join('')}<th>최대↑</th></tr>
+  ${R.signals.slice(0,150).map(s=>`<tr><td>${s.date.slice(2,4)}/${s.date.slice(4,6)}/${s.date.slice(6,8)}${s.date.length>8?' '+s.date.slice(8,10)+':'+s.date.slice(10,12):''}</td><td><b>${esc(s.name)}</b></td><td>${s.entry?nf(s.entry,US?2:0):'<span class="mu">대기</span>'}</td>${s.rets.map(r=>`<td class="${cls(r)}">${r==null?'…':pc(r)}</td>`).join('')}<td class="up">${pc(s.max)}</td></tr>`).join('')}</table></div>
+  ${R.signals.length>150?'<div class="mu">전체는 엑셀로 받으세요</div>':''}</div>`;
+ $('#btX').onclick=()=>save('fbt');}
+
+// ───── 공통조건 ─────
+function exChips(){$('#ex_chips').innerHTML=EXC.length?EXC.map((c,i)=>`<span class="chip">${esc(c.name||c.code)}<b data-x="${i}">✕</b></span>`).join('')+` <span class="mu">${EXC.length}종목</span>`:'<span class="mu">아직 고른 종목이 없습니다</span>';}
+$('#ex_chips').onclick=e=>{const x=e.target.dataset.x;if(x!=null){EXC.splice(+x,1);exChips();}};
+const exAdd=(code,name)=>{if(!code||EXC.some(c=>c.code===code))return;EXC.push({code,name});exChips();};
+let sqT;$('#ex_q').addEventListener('input',()=>{clearTimeout(sqT);const q=$('#ex_q').value.trim();if(!q){$('#ex_sr').innerHTML='';return;}
+ sqT=setTimeout(async()=>{const r=await api('/api/stocks/search',{q});const rows=(r.data&&r.data.rows)||[];
+  $('#ex_sr').innerHTML=rows.slice(0,8).map(x=>`<div class="chip" data-c="${x.code}" data-n="${esc(x.name)}" style="cursor:pointer">＋ ${esc(x.name)} <span class="mu">${x.code}</span></div>`).join('')||'<span class="mu">'+esc(r.msg||'없음')+'</span>';},250);});
+$('#ex_sr').onclick=e=>{const c=e.target.closest('[data-c]');if(c){exAdd(c.dataset.c,c.dataset.n);}};
+async function stateAdd(kind){const r=await api('/api/state');const S=r.data||r;let L=[];
+ if(kind==='watch')L=(S.watch||[]).filter(w=>w.manual);else if(kind==='det')L=(S.watch||[]).filter(w=>(w.groups||[]).length);else L=((S.trade||{}).positions||[]);
+ L.forEach(w=>exAdd(w.code,w.name));toast(L.length+'종목 추가');}
+$('#exWatch').onclick=()=>stateAdd('watch');$('#exDet').onclick=()=>stateAdd('det');$('#exHeld').onclick=()=>stateAdd('held');$('#exClear').onclick=()=>{EXC=[];exChips();};
+$('#ex_mode').onchange=()=>{const d=$('#ex_mode').value==='date';$('#ex_hbox').style.display=d?'none':'';$('#ex_rbox').style.display=d?'':'none';};
+$('#ex_sup').oninput=()=>$('#ex_sv').textContent=$('#ex_sup').value+'%';
+$('#exRun').onclick=async()=>{const r=await api('/api/formula/extract',{codes:EXC.map(c=>c.code),from:$('#ex_from').value,to:$('#ex_to').value,mode:$('#ex_mode').value,
+ horizon:+$('#ex_h').value||5,ref:$('#ex_ref').value,min_support:+$('#ex_sup').value});toast(r.msg);if(r.ok)poll();};
+function showExt(R){const C=R.combo;
+ $('#exOut').innerHTML=`<div class="card"><h2>🎯 찾은 공통 조합</h2>${C?`<div>${C.items.map(it=>`<div class="chip" style="display:flex"><b style="color:var(--ac)">${it.id}</b> ${esc(R.top.find(t=>JSON.stringify(t.item.p)===JSON.stringify(it.p)&&t.item.t===it.t)?.label||it.t)}</div>`).join('')}</div>
+  <div class="mu" style="margin-top:6px">조합식 <b>${esc(C.expr)}</b> · 고른 종목 기준일 <b>${nf(C.support)}%</b> 만족 · 평소 ${nf(C.base,1)}% · <b class="okc">${nf(C.lift,1)}배</b></div>
+  <div class="row"><button class="pri" id="exMake">🛠 이 조합으로 조건식 만들기</button><button id="exBt">🧪 바로 검증</button></div>`:`<div class="empty">${esc('지지율 '+R.min_support+'% 이상인 공통 조합이 없습니다. 지지율을 낮추거나 종목·기간을 바꿔 보세요.')}</div>`}</div>
+ <div class="card"><h2>📋 조건별 공통도 <span class="mu">지지율 = 고른 종목 중 기준일에 만족한 비율</span></h2><div class="tbl"><table><tr><th>조건</th><th>지지율</th><th>평소</th><th>배수</th><th></th></tr>
+  ${R.top.map((t,i)=>`<tr><td class="wrap">${esc(t.label)}</td><td><span class="bar" style="width:${Math.round(t.support/2)}px;${t.support>=R.min_support?'':'opacity:.4'}"></span> ${nf(t.support)}%</td><td>${nf(t.base,1)}%</td><td><b>${nf(t.lift,1)}</b></td><td><button class="sm" data-add="${i}">＋</button></td></tr>`).join('')}</table></div>
+  <div class="mu">＋ 를 누르면 만들기 탭 조건식에 그 항목을 더합니다.</div></div>
+ <div class="card"><h2>📅 종목별 기준일</h2><div class="tbl"><table><tr><th>종목</th><th>기준일</th><th>그날 종가</th>${R.mode!=='date'?`<th>${R.mode==='start'?'전날 종가 대비 ':''}${R.horizon}일 최대↑</th>`:''}</tr>
+  ${R.refs.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${x.date?x.date.slice(2,4)+'/'+x.date.slice(4,6)+'/'+x.date.slice(6):'-'}</td><td>${nf(x.price,US?2:0)}</td>${R.mode!=='date'?`<td class="up">${pc(x.gain)}</td>`:''}</tr>`).join('')}</table></div>
+  <div class="mu">평소 = 같은 종목들의 기간 중 다른 날 ${nf(R.bg)}개 봉에서 그 조건이 나온 비율</div></div>`;
+ const make=()=>{setF({id:'',name:'공통조건_'+new Date().toISOString().slice(5,10).replace('-',''),tf:'d',tic:5,items:C.items.map(x=>({id:x.id,t:x.t,p:x.p,ago:0})),expr:C.expr,memo:`공통조건 찾기: ${EXC.map(c=>c.name).join(', ')} · ${R.from}~${R.to}`,universe:{kind:US?'watch':'top',n:300}});};
+ const mk=$('#exMake');if(mk)mk.onclick=()=>{make();tab('build');toast('만들기 탭에 넣었습니다. 이름을 정하고 💾 저장하세요');};
+ const eb=$('#exBt');if(eb)eb.onclick=()=>{make();tab('bt');$('#bt_f').value='__cur';};
+ $$('[data-add]').forEach(b=>b.onclick=()=>{const t=R.top[+b.dataset.add];if(!F)setF(blank());F.items.push({id:'',t:t.item.t,p:JSON.parse(JSON.stringify(t.item.p)),ago:0});relabel();
+  const e=$('#f_expr');if(e.value.trim())e.value=e.value.trim()+' and '+F.items[F.items.length-1].id;renderItems();check();toast(F.items[F.items.length-1].id+' 로 추가: '+t.label);});}
+
+// ───── 내 조건식 ─────
+async function loadList(){const r=await api('/api/formula/list',{});LIST=(r.data&&r.data.formulas)||[];
+ $('#conn').textContent=r.data&&r.data.connected?'키움 연결됨':'키움 미연결';$('#conn').className='badge'+(r.data&&r.data.connected?' on':'');
+ $('#mineList').innerHTML=LIST.length?LIST.map(f=>{const st=f.state;return `<div class="it" data-id="${f.id}"><div class="hd"><b style="flex:1">${esc(f.name)}</b><span class="badge">${f.tf==='m'?f.tic+'분봉':'일봉'}</span>${f.live?'<span class="badge on">실시간</span>':''}</div>
+  <div class="desc">${(f.labels||[]).map(esc).join('<br>')}<br>조합식: <b>${esc(f.expr||(f.items||[]).map(x=>x.id).join(' and '))}</b></div>
+  ${f.memo?`<div class="desc">📝 ${esc(f.memo)}</div>`:''}
+  ${st?`<div class="mu" style="margin-top:4px">마지막 검색 ${esc(st.at)} · ${nf(st.checked)}종목 중 <b>${nf(st.hits)}종목</b> · ${nf(st.sec)}초</div>`:''}
+  <div class="g2" style="margin-top:4px"><div class="sw"><input type="checkbox" data-live ${f.live?'checked':''}><span>📡 실시간 감시</span></div><div class="sw"><input type="checkbox" data-buy ${f.buy?'checked':''}><span>🛒 자동매수</span></div></div>
+  <div class="g2"><div><label>검색 주기(분)</label><input data-int inputmode="numeric" value="${f.interval||10}"></div><div><label>종목 범위</label><select data-uk>${US?'':'<option value="top">거래대금 상위</option><option value="k200">코스피200+코스닥150</option>'}<option value="watch">관심·검출·보유</option><option value="custom">직접 입력</option></select></div></div>
+  <div class="acts"><button data-act="edit">✏️편집</button><button data-act="bt">🧪검증</button><button data-act="guide">📋영웅문</button><button data-act="exp">📤파일</button><button class="red" data-act="del">🗑삭제</button></div></div>`;}).join('')
+  :'<div class="empty">저장된 조건식이 없습니다. 🛠 만들기 탭에서 만들어 💾 저장하세요.</div>';
+ LIST.forEach(f=>{const el=$(`.it[data-id="${f.id}"] [data-uk]`);if(el)el.value=(f.universe&&f.universe.kind)||(US?'watch':'top');});}
+$('#mineList').addEventListener('change',async e=>{const box=e.target.closest('[data-id]');if(!box)return;const id=box.dataset.id,f=LIST.find(x=>x.id===id);const b={id};
+ if(e.target.dataset.live!=null)b.live=e.target.checked;if(e.target.dataset.buy!=null){b.buy=e.target.checked;if(b.buy&&!f.live){b.live=true;}}
+ if(e.target.dataset.int!=null)b.interval=+e.target.value||10;if(e.target.dataset.uk!=null)b.universe=Object.assign({},f.universe||{},{kind:e.target.value});
+ if(b.buy&&!confirm('새로 편입되는 종목을 매매 탭 설정대로 자동으로 삽니다. 켤까요?')){e.target.checked=false;return;}
+ const r=await api('/api/formula/flags',b);toast(r.msg);loadList();});
+$('#mineList').addEventListener('click',async e=>{const a=e.target.dataset.act;if(!a)return;const id=e.target.closest('[data-id]').dataset.id,f=LIST.find(x=>x.id===id);
+ if(a==='edit'){setF(f);tab('build');}else if(a==='bt'){fillBtSel();tab('bt');setTimeout(()=>$('#bt_f').value=id,300);}
+ else if(a==='guide'){setF(f);$('#guide').click();}else if(a==='exp')save('fjson_'+id);
+ else if(a==='del'){if(!confirm(f.name+' 조건식을 지울까요?'))return;const r=await api('/api/formula/delete',{id});toast(r.msg);loadList();}});
+$('#expAll').onclick=()=>{if(!LIST.length){toast('내보낼 조건식이 없습니다');return;}save('fjson');};
+$('#imFile').onchange=()=>{const fl=$('#imFile').files[0];if(!fl)return;const rd=new FileReader();rd.onload=()=>{$('#imText').value=rd.result;toast('파일을 읽었습니다. 📥 가져오기를 누르세요');};rd.readAsText(fl,'utf-8');};
+$('#imRun').onclick=async()=>{const t=$('#imText').value.trim();if(!t){toast('파일을 고르거나 붙여넣으세요');return;}const r=await api('/api/formula/import',{text:t});toast(r.msg);if(r.ok){$('#imText').value='';loadList();}};
+
+// ───── 시작 ─────
+(async()=>{const r=await api('/api/formula/catalog',{});CAT=(r.data&&r.data.items)||[];US=!!(r.data&&r.data.us);if(US)document.body.classList.add('light');
+ if(US){$('#bt_cost').value='0.1';}
+ $('#bt_from').value=daysAgo(180);$('#bt_to').value=daysAgo(0);$('#ex_from').value=daysAgo(90);$('#ex_to').value=daysAgo(0);$('#ex_ref').value=daysAgo(0);
+ uBox('#u_bt',{kind:US?'watch':'top',n:200});exChips();setF(blank());loadList();fillBtSel();
+ const j=await api('/api/formula/job',{});if(j.data&&j.data.kind){const t={scan:'build',bt:'bt',ext:'ext'}[j.data.kind];if(t&&!j.data.finished)tab(t);poll();}
+ const h=location.hash.slice(1);if(h==='mine'||h==='ext'||h==='bt')tab(h);})();
+</script>
+</body>
+</html>

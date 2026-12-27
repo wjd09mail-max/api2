@@ -62,7 +62,21 @@ public class MainActivity extends Activity {
                 if (request.isForMainFrame()) handler.postDelayed(MainActivity.this::loadApp, 1000);
             }
         });
-        web.setWebChromeClient(new WebChromeClient());   // JS 확인창(confirm/alert) 표시 허용
+        web.setWebChromeClient(new WebChromeClient() {   // JS 확인창(confirm/alert) + 파일 고르기(조건식 가져오기)
+            @Override
+            public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                try {
+                    startActivityForResult(p.createIntent(), REQ_FILE);
+                } catch (Exception e) {
+                    fileCb = null;
+                    Toast.makeText(MainActivity.this, "파일 선택 화면을 열 수 없습니다", Toast.LENGTH_SHORT).show();
+                    return false;
+                }
+                return true;
+            }
+        });
         web.loadDataWithBaseURL(null, LOADING, "text/html", "utf-8", null);
 
         if (Build.VERSION.SDK_INT >= 33
@@ -82,6 +96,18 @@ public class MainActivity extends Activity {
             return;
         }
         web.loadUrl(c.appUrl());
+    }
+
+    private static final int REQ_FILE = 7701;
+    private android.webkit.ValueCallback<Uri[]> fileCb;
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_FILE && fileCb != null) {
+            fileCb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            fileCb = null;
+        }
     }
 
     private boolean handleUrl(Uri u) {
@@ -127,13 +153,14 @@ public class MainActivity extends Activity {
             }
             byte[] data = (byte[]) r[2];
             String name = (String) r[3];
+            final String mime = r.length > 4 && r[4] != null ? (String) r[4] : AppCore.XLSX_MIME;
             Uri uri = null;
             String where;
             try {
                 if (Build.VERSION.SDK_INT >= 29) {
                     ContentValues v = new ContentValues();
                     v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                    v.put(MediaStore.MediaColumns.MIME_TYPE, AppCore.XLSX_MIME);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
                     v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + (com.stockalert.core.Mkt.US ? "/StockAlertUS" : "/StockAlert"));
                     uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                     if (uri == null) throw new Exception("저장 위치를 만들 수 없습니다");
@@ -162,14 +189,14 @@ public class MainActivity extends Activity {
                     Intent i;
                     if ("share".equals(act)) {
                         i = new Intent(Intent.ACTION_SEND);
-                        i.setType(AppCore.XLSX_MIME);
+                        i.setType(mime);
                         i.putExtra(Intent.EXTRA_STREAM, fu);
                         i.putExtra(Intent.EXTRA_SUBJECT, name);
                         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                         startActivity(Intent.createChooser(i, "엑셀 파일 공유"));
                     } else {
                         i = new Intent(Intent.ACTION_VIEW);
-                        i.setDataAndType(fu, AppCore.XLSX_MIME);
+                        i.setDataAndType(fu, mime);
                         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                         startActivity(i);
                     }

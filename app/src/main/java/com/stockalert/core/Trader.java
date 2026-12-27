@@ -244,7 +244,10 @@ public final class Trader {
     }
 
     // ───────── 매수 ─────────
+    Formula formula;
+
     private boolean slotBuy(String cond) {
+        if (formula != null && cond.startsWith("🛠 ")) return formula.buyOn(cond);
         synchronized (cfg.lock) {
             for (Object o : Json.arr(cfg.data.get("slots"))) {
                 Map<String, Object> s = Json.obj(o);
@@ -280,7 +283,7 @@ public final class Trader {
         if (ob != null) return ob;
         checkDay();
         if (halted) return "자동매수 정지 상태 (" + haltReason + ")";
-        if (!weekday()) return "주말";
+        if (!ANYTIME && !weekday()) return "주말";
         String st = Json.s(t.get("buy_start")), en = Json.s(t.get("buy_end"));
         if (!ANYTIME && !st.isEmpty() && Mkt.nowSm() < Mkt.sm(st)) return "매수 시작 전 (" + st + ")";
         if (!ANYTIME && !en.isEmpty() && Mkt.nowSm() > Mkt.sm(en)) return "매수 마감 후 (" + en + ")";
@@ -804,7 +807,7 @@ public final class Trader {
         }
     }
 
-    private static final boolean ANYTIME = System.getenv("STOCK_ALERT_ANYTIME") != null;   // 테스트 전용
+    static final boolean ANYTIME = System.getenv("STOCK_ALERT_ANYTIME") != null;   // 테스트 전용
 
     private void checkRules(String code, int i, double price, double rate) {
         if (!inSession()) return;

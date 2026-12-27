@@ -25,8 +25,8 @@ import java.util.Map;
 
 /** 앱 본체: 설정 + 카카오 + 엔진 + 내장 웹서버(127.0.0.1) */
 public final class AppCore {
-    public static final String VERSION = "4.1.0";
-    public static final String BUILD_DATE = "2026-12-23";
+    public static final String VERSION = "4.2.0";
+    public static final String BUILD_DATE = "2026-12-27";
     public final Store cfg;
     public final Kakao kakao;
     public final Engine engine;
@@ -39,6 +39,7 @@ public final class AppCore {
     public final Program program;
     public final History history;
     public final Cloud cloud;
+    public final Formula formula;
     private final Map<String, String> pages = new HashMap<>();
     public final Kakao.Notifier notifier;
     public final String token;          // 내장 웹서버 접근 토큰 (다른 앱의 접근 차단)
@@ -65,6 +66,8 @@ public final class AppCore {
         trader.program = program;
         this.history = new History(engine, account, cfg);
         this.cloud = new Cloud(cfg, engine, trader, story, account);
+        this.formula = new Formula(cfg, engine, account, trader);
+        trader.formula = formula;
         this.page = pageHtml;
         byte[] b = new byte[18];
         new SecureRandom().nextBytes(b);
@@ -263,6 +266,21 @@ public final class AppCore {
     /** 엑셀 리포트 {ok, msg, bytes, 파일명} — kind: cond(조건검색 검출) / trades(금일 거래내역) */
     public Object[] report(String kind) {
         if ("hist".equals(kind)) return history.report(20);
+        if ("fbt".equals(kind)) return formula.btExcel();
+        if (kind != null && kind.startsWith("fjson")) {
+            String id = kind.length() > 6 ? kind.substring(6) : "";
+            Map<String, Object> ex = formula.exportJson(id);
+            List<Object> fl = Json.arr(ex.get("formulas"));
+            if (fl.isEmpty()) return new Object[]{false, "내보낼 조건식이 없습니다"};
+            String nm = fl.size() == 1 ? Json.s(Json.obj(fl.get(0)).get("name")).replaceAll("[\\\\/:*?\"<>|\\s]+", "_") : "조건식_" + fl.size() + "개";
+            return new Object[]{true, "", Json.stringify(ex).getBytes(java.nio.charset.StandardCharsets.UTF_8), nm + "_" + Trader.today() + ".json", "application/json"};
+        }
+        if (kind != null && kind.startsWith("fguide_")) {
+            Map<String, Object> f = formula.byId(kind.substring(7));
+            if (f == null) return new Object[]{false, "없는 조건식"};
+            String nm = Json.s(f.get("name")).replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
+            return new Object[]{true, "", ("\uFEFF" + Formula.heroGuide(f)).getBytes(java.nio.charset.StandardCharsets.UTF_8), "영웅문안내_" + nm + ".txt", "text/plain"};
+        }
         return "trades".equals(kind) ? reports.tradeReport() : reports.condReport();
     }
     private static final String HTML = "text/html; charset=utf-8";
@@ -282,7 +300,8 @@ public final class AppCore {
                 String t = headers.get("x-pin");
                 if (t == null) t = q.get("t");
                 if (!authed(t)) return new Object[]{401, JSON, "{\"error\":\"PIN\"}"};
-                Object[] r = report(path.contains("trade") ? "trades" : path.contains("hist") ? "hist" : "cond");
+                String kd = q.get("kind");
+                Object[] r = report(kd != null ? kd : path.contains("trade") ? "trades" : path.contains("hist") ? "hist" : path.contains("fbt") ? "fbt" : "cond");
                 if (!(Boolean) r[0]) return new Object[]{500, "text/plain; charset=utf-8", String.valueOf(r[1])};
                 String fn = (String) r[3];
                 String enc;
@@ -291,7 +310,7 @@ public final class AppCore {
                 } catch (Exception e) {
                     enc = "report.xlsx";
                 }
-                return new Object[]{200, XLSX, r[2], null, "attachment; filename=\"report.xlsx\"; filename*=UTF-8''" + enc};
+                return new Object[]{200, r.length > 4 ? r[4] + "; charset=utf-8" : XLSX, r[2], null, "attachment; filename=\"report.xlsx\"; filename*=UTF-8''" + enc};
             }
             if ("/api/state".equals(path)) {
                 if (!authed(headers.get("x-pin"))) return new Object[]{401, JSON, "{\"error\":\"PIN\"}"};
@@ -561,6 +580,41 @@ public final class AppCore {
             }
             case "/api/cond_analysis":
                 return history.condAnalysis(Json.s(b.get("name")));
+            case "/api/formula/catalog":
+                return new Object[]{true, "", Json.map("items", Formula.catalog(), "us", Mkt.US)};
+            case "/api/formula/list":
+                return new Object[]{true, "", Json.map("formulas", formula.list(), "job", formula.jobView(), "connected", engine.connected)};
+            case "/api/formula/check": {
+                Map<String, Object> f = Json.obj(b.get("f"));
+                List<Object> labels = new ArrayList<>();
+                for (Object o : Json.arr(f.get("items"))) labels.add(Formula.label(Json.obj(o)));
+                try {
+                    formula.compile(f);
+                    return new Object[]{true, "", Json.map("labels", labels, "guide", Formula.heroGuide(f))};
+                } catch (Exception e) {
+                    return new Object[]{false, e.getMessage(), Json.map("labels", labels)};
+                }
+            }
+            case "/api/formula/save":
+                return formula.save(Json.obj(b.get("f")));
+            case "/api/formula/delete":
+                return formula.delete(Json.s(b.get("id")));
+            case "/api/formula/flags":
+                return formula.setFlags(Json.s(b.get("id")), b);
+            case "/api/formula/scan":
+                return formula.scanNow(Json.obj(b.get("f")), Json.obj(b.get("universe")));
+            case "/api/formula/backtest":
+                return formula.backtest(Json.obj(b.get("f")), b);
+            case "/api/formula/extract":
+                return formula.extract(b);
+            case "/api/formula/job":
+                return new Object[]{true, "", formula.jobView()};
+            case "/api/formula/cancel":
+                return formula.cancel();
+            case "/api/formula/import":
+                return formula.importJson(Json.s(b.get("text")));
+            case "/api/formula/export":
+                return new Object[]{true, "", formula.exportJson(Json.s(b.get("id")))};
             case "/api/cloud/settings": {
                 synchronized (cfg.lock) {
                     Map<String, Object> f = cfg.sec("firebase");
@@ -777,6 +831,7 @@ public final class AppCore {
         s.put("trade", trader.snapshot());
         s.put("story", story.snapshot());
         s.put("cloud", cloud.view());
+        s.put("formulas", formula.list());
         s.put("trade_cfg", cfg.copy("trade"));
         s.put("stock_alerts", cfg.copy("stock_alerts"));
         s.put("index_alerts", cfg.copy("index_alerts"));

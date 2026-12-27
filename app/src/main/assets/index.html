@@ -264,6 +264,9 @@ body.us .kronly{display:none!important}body:not(.us) .usonly{display:none!import
   </div>
 </section>
 <section class="tab" id="t-cond">
+  <div class="card"><h2>🛠 내가 만든 조건식 <span class="sp"></span><button class="sm" data-act="formula">🛠 만들기·검증</button></h2>
+  <div class="mu">영웅문 방식(항목+조합식)으로 직접 만들고, 기간 검증 · 선택 종목 공통 조건 찾기 · 앱 실시간 검색 · 영웅문 안내/파일 내보내기를 합니다.</div>
+  <div id="fmlList" style="margin-top:6px"></div></div>
   <div class="card"><h2>조건검색식 슬롯</h2>
   <div class="mu">영웅문4 [0150]에서 저장한 조건식을 고르세요. <b>체크 + 적용</b> = 감시(편입 시 알림), <b>💰</b> = 편입 시 자동매수(매매 탭에서 ON 필요), <b>🔍</b> = 지금 바로 1회 검색.</div>
   <div id="slots" style="margin-top:6px"></div>
@@ -437,8 +440,11 @@ async function fbDay(day){const r=await api('/api/cloud/day',{day});if(!r.ok){to
  <div class="sw"><input type="checkbox" id="fr_stories"><span>📖 스토리 ${D.stories.length}개 (지금 스토리를 바꿈)</span></div>
  <div class="sw"><input type="checkbox" id="fr_det"><span>📅 조건검색 기록 (없는 날짜만 · 20일 분석에 쓰임)</span></div>
  <div class="row" style="margin-top:10px"><button data-act="fbRestore" data-day="${day}">☁️⬇ 불러오기</button><button class="sec" data-act="fbList">← 목록</button></div>`);}
+function renderFml(){const L=S.formulas||[];const el=$('#fmlList');if(!el)return;const sig=JSON.stringify(L.map(f=>[f.id,f.name,f.live,f.buy,f.state&&f.state.at,f.state&&f.state.hits]));if(el.dataset.sig===sig)return;el.dataset.sig=sig;
+ el.innerHTML=L.length?L.map(f=>`<div class="st" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0"><b style="flex:1">🛠 ${esc(f.name)}</b><span class="badge">${f.tf==='m'?f.tic+'분봉':'일봉'}</span>${f.live?'<span class="badge live">실시간</span>':'<span class="badge">꺼짐</span>'}${f.buy&&f.live?'<span class="badge hit">💰 자동매수</span>':''}${f.state?`<span class="mu" style="width:100%">마지막 ${esc(f.state.at)} · ${f.state.hits}종목 / ${f.state.checked}</span>`:''}</div>`).join('')+`<div class="row" style="margin-top:4px"><button class="sec" data-act="formula" data-h="mine">📂 내 조건식 · 실시간 켜기</button></div>`
+  :'<div class="mu">아직 없습니다. 🛠 만들기·검증에서 만들어 보세요.</div>';}
 function render(){
- renderCloud();
+ renderCloud();renderFml();
  if(S.market==='US'&&!US)setUS();
  if(US&&S.mkt){const k=S.mkt;$('#mktbar').innerHTML=`🇺🇸 뉴욕 <b>${k.local}</b> · 한국 <b>${k.kst}</b> <span class="sess ${k.session}">${esc(k.session_name)}</span><span>정규장 한국 ${k.open_kst}~ · 주간거래 ${k.day_kst}</span>`;
   const uc=$('#usClock');if(uc)uc.textContent=`지금 뉴욕 ${k.local} (한국 ${k.kst}) · ${k.session_name} · 거래일 ${k.day.slice(4,6)}/${k.day.slice(6)}`;const ud=$('#usDayKst');if(ud)ud.textContent='(한국 '+k.day_kst+')';}
@@ -650,6 +656,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
   const r=await act('/api/cloud/restore',{day:b.dataset.day,parts});if(r&&r.ok){closeSheet();trFilled=false;stSig='';}break;}
  case 'storyAttach':{const r=await act('/api/story/attach',{id:$('#st_pick').value,code,name:SNAME[code]||((S.watch.find(x=>x.code===code)||{}).name)||''});if(r&&r.ok){closeSheet();stSig='';}break;}
  case 'analysis':location.href='/analysis.html?t='+encodeURIComponent(PIN);break;
+ case 'formula':location.href='/formula.html?t='+encodeURIComponent(PIN)+(b.dataset.h?'#'+b.dataset.h:'');break;
  case 'clearAlerts':{if(!await ask('최근 알림을 모두 지울까요?','전체 지우기'))break;await act('/api/alert_log/clear',{});break;}
  case 'report':{const kind=b.dataset.kind,how=b.dataset.how;
   if(/; wv\)/.test(navigator.userAgent)){location.href=`app://save?kind=${kind}&act=${how}`;break;}
@@ -879,8 +886,9 @@ async function condQ(name){openSheet(`<h3>❓ ${esc(name)}</h3><div id="cqBody" 
  catch(e){$('#cqBody').textContent='분석 실패';}}
 
 /* ───── 버전 · 업데이트 내역 ───── */
-const UI_VER='4.1.0';
+const UI_VER='4.2.0';
 const RELEASES=[
+ {v:'4.2.0',d:'2026-12-27',items:['🛠 조건식 만들기: 영웅문 방식(항목 A·B·C + 조합식) · 항목마다 설명과 영웅문 검색어','🧪 기간 검증: 보유 기간별 승률·평균수익·최대상승/하락 · 아무 날 산 것과 비교 · 엑셀','🔬 선택 종목 공통 조건 찾기 (급등 첫날 / 급등 전날 / 지정일)','📡 앱이 직접 실시간 검색 → 감시 탭 🛠 그룹 · 카톡 알림 · 자동매수','📋 영웅문 따라 만들기 안내 · 📤 파일 내보내기 / 📥 가져오기']},
  {v:'4.1.0',d:'2026-12-23',items:['⭐ 감시 탭: 관심종목을 지수 바로 아래로','🏭 종목 줄: 프로그램 · 외인 · 기관 순매수 (1분·5분 대신)','📖 관심종목에서 저장된 스토리를 골라 바로 시작','폴드 전면 화면: 프로그램 상세의 프로그램·개인·외국인·기관 한 줄','☁️ Firebase 백업·불러오기: 설정 · 스토리 · 당일 매매와 수익률 · 조건검색 기록']},
  {v:'4.0.0',d:'2026-12-22',items:['🇺🇸 미국주식용 앱 추가 (흰 화면 · 따로 설치 · 국내 앱과 동시 사용 가능)','미국: 키움 REST 미국주식 시세·주문·잔고·조건검색(영웅문Global) · 정규장 + 주간거래 매매','미국: 지수는 SPY·QQQ·DIA ETF로 대신 · 지정가(빠른지정가) 주문 · 안 잡힌 주문 자동 취소','국내 앱은 기능 변화 없음']},
  {v:'3.9.2',d:'2026-12-22',items:['🏭 프로그램매매 상세에 👤개인 · 🌏외국인 · 🏢기관 오늘 누적 순매수 추가','프로그램 1분 캔들 그래프에 개인·외국인·기관 순매수 선을 함께 그림']},

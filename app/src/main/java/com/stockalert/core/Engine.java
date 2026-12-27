@@ -1144,6 +1144,12 @@ public final class Engine {
         infoQ.offer(new String[]{code, alertIt ? cond : null});
     }
 
+    /** 🛠 앱 조건식 결과 (kind: init/real = 편입, null = 이탈) */
+    public void appCond(String cond, String code, String kind, double p, double r) {
+        if (kind == null) removeSource(code, cond);
+        else addSource(code, cond, kind, p, r);
+    }
+
     private void removeSource(String code, String cond) {
         Watch w;
         synchronized (lock) {

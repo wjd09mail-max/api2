@@ -149,6 +149,7 @@ public class AlertService extends Service {
                     try {
                         AppCore c = new AppCore(cfgFile, readAsset("index.html"), notifier);
                         c.addPage("analysis.html", readAsset("analysis.html"));
+                        c.addPage("formula.html", readAsset("formula.html"));
                         c.startAll();
                         core = c;
                     } catch (Exception e) {
