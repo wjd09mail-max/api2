@@ -18,6 +18,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -25,8 +27,8 @@ import java.util.Map;
 
 /** 앱 본체: 설정 + 카카오 + 엔진 + 내장 웹서버(127.0.0.1) */
 public final class AppCore {
-    public static final String VERSION = "4.2.0";
-    public static final String BUILD_DATE = "2026-12-27";
+    public static final String VERSION = "4.3.0";
+    public static final String BUILD_DATE = "2026-12-29";
     public final Store cfg;
     public final Kakao kakao;
     public final Engine engine;
@@ -68,6 +70,7 @@ public final class AppCore {
         this.cloud = new Cloud(cfg, engine, trader, story, account);
         this.formula = new Formula(cfg, engine, account, trader);
         trader.formula = formula;
+        engine.reloadCombos();
         this.page = pageHtml;
         byte[] b = new byte[18];
         new SecureRandom().nextBytes(b);
@@ -405,8 +408,38 @@ public final class AppCore {
                     cfg.data.put("slots", clean);
                     cfg.save();
                 }
+                String cerr = "";
+                if (b.containsKey("combos")) {
+                    List<Object> cb = Json.arr(b.get("combos"));
+                    List<Object> cc = new ArrayList<>();
+                    Set<String> seen = new HashSet<>();
+                    for (int i = 0; i < Engine.COMBO_COUNT; i++) {
+                        Map<String, Object> s = i < cb.size() ? Json.obj(cb.get(i)) : new LinkedHashMap<String, Object>();
+                        String ex = Json.s(s.get("expr")).trim(), nm = Json.s(s.get("name")).trim();
+                        if (nm.startsWith(Engine.COMBO)) nm = nm.substring(Engine.COMBO.length()).trim();
+                        boolean en = Json.b(s.get("enabled")) && !ex.isEmpty();
+                        if (!ex.isEmpty()) {
+                            String er = Combo.check(ex, Store.SLOT_COUNT);
+                            if (er != null) {
+                                cerr += " / 조합 " + (i + 1) + " 오류: " + er;
+                                en = false;
+                            }
+                        }
+                        Map<String, Object> m = Json.map("enabled", en, "expr", ex, "name", nm, "buy", Json.b(s.get("buy")));
+                        if (en && !seen.add(Engine.comboName(m))) {
+                            cerr += " / 조합 " + (i + 1) + ": 이름이 겹칩니다";
+                            m.put("enabled", false);
+                        }
+                        cc.add(m);
+                    }
+                    synchronized (cfg.lock) {
+                        cfg.data.put("combos", cc);
+                        cfg.save();
+                    }
+                }
+                engine.reloadCombos();
                 Object[] r = engine.applySlots();
-                return new Object[]{true, "조건식 저장됨. " + r[1]};
+                return new Object[]{cerr.isEmpty(), "조건식 저장됨. " + r[1] + cerr};
             }
             case "/api/trade/settings": {
                 String[] nums = {"buy_amount", "take_profit", "stop_loss", "trail_pct", "max_buys", "max_positions", "max_loss", "index_stop", "index_sell", "bear_min", "bear_cnt", "auto_pct", "auto_min", "auto_cnt", "auto_wait", "sl_confirm", "tp_bear_min",
@@ -819,6 +852,7 @@ public final class AppCore {
         }
         synchronized (cfg.lock) {
             s.put("slots", Json.copy(cfg.data.get("slots")));
+            s.put("combos", Json.copy(cfg.data.get("combos")));
             s.put("watchlist", Json.s(cfg.data.get("watchlist")));
         }
         s.put("version", VERSION);

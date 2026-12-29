@@ -248,6 +248,7 @@ public final class Trader {
 
     private boolean slotBuy(String cond) {
         if (formula != null && cond.startsWith("🛠 ")) return formula.buyOn(cond);
+        if (cond.startsWith(Engine.COMBO)) return eng.comboBuy(cond);
         synchronized (cfg.lock) {
             for (Object o : Json.arr(cfg.data.get("slots"))) {
                 Map<String, Object> s = Json.obj(o);

@@ -883,6 +883,7 @@ public final class Engine {
             Logx.add("조건 " + sm + "분 주기 검색 등록: [" + seq + "] " + condName(seq));
         }
         if (scanMode) nextScan = System.currentTimeMillis() + (long) (scanMinD() * 60_000);
+        reloadCombos();
         String msg = "적용: " + want.size() + "개 " + (scanMode ? sm + "분 주기 검색" : "실시간 감시");
         if (!unresolved.isEmpty()) {
             msg += " / 찾을 수 없는 조건식: " + String.join(", ", unresolved);
@@ -1142,6 +1143,115 @@ public final class Engine {
             dirty = true;
         }
         infoQ.offer(new String[]{code, alertIt ? cond : null});
+        if (!cond.startsWith(COMBO)) comboCheck(code, kind);
+    }
+
+    // ───────── 🔗 조합 감시 (슬롯 1&2, 2&4&6, 1^3 …) ─────────
+    static final String COMBO = "🔗 ";
+    static final int COMBO_COUNT = 5;
+
+    static final class Cmb {
+        String name;
+        Combo c;
+        boolean buy;
+    }
+
+    private volatile List<Cmb> combos = new ArrayList<>();
+    private volatile String[] slotNames = new String[0];
+
+    static String comboName(Map<String, Object> m) {
+        String nm = Json.s(m.get("name")).trim();
+        String ex = Combo.norm(Json.s(m.get("expr")));
+        return COMBO + (nm.isEmpty() ? ex : nm);
+    }
+
+    /** 설정의 조합식·슬롯 이름을 다시 읽고 전 종목 재계산 */
+    public void reloadCombos() {
+        List<Cmb> out = new ArrayList<>();
+        String[] sn;
+        synchronized (cfg.lock) {
+            List<Object> sl = Json.arr(cfg.data.get("slots"));
+            sn = new String[sl.size()];
+            for (int i = 0; i < sl.size(); i++) {
+                Map<String, Object> m = Json.obj(sl.get(i));
+                sn[i] = Json.b(m.get("enabled")) ? Json.s(m.get("name")) : "";
+            }
+            for (Object o : Json.arr(cfg.data.get("combos"))) {
+                Map<String, Object> m = Json.obj(o);
+                if (!Json.b(m.get("enabled")) || Json.s(m.get("expr")).trim().isEmpty()) continue;
+                try {
+                    Cmb c = new Cmb();
+                    c.c = Combo.parse(Json.s(m.get("expr")), Store.SLOT_COUNT);
+                    c.name = comboName(m);
+                    c.buy = Json.b(m.get("buy"));
+                    out.add(c);
+                } catch (IllegalArgumentException e) {
+                    Logx.add("조합식 오류 [" + Json.s(m.get("expr")) + "]: " + e.getMessage(), "warn");
+                }
+            }
+        }
+        slotNames = sn;
+        combos = out;
+        recheckCombos();
+    }
+
+    public boolean comboBuy(String cond) {
+        for (Cmb c : combos) if (c.name.equals(cond)) return c.buy;
+        return false;
+    }
+
+    public List<String> comboNames() {
+        List<String> r = new ArrayList<>();
+        for (Cmb c : combos) r.add(c.name);
+        return r;
+    }
+
+    private void recheckCombos() {
+        List<String> codes;
+        Set<String> live = new HashSet<>();
+        for (Cmb c : combos) live.add(c.name);
+        List<String[]> stale = new ArrayList<>();
+        synchronized (lock) {
+            codes = new ArrayList<>(watch.keySet());
+            for (Watch w : watch.values())
+                for (Map.Entry<String, Src> e : w.groups.entrySet())
+                    if (e.getKey().startsWith(COMBO) && e.getValue().active && !live.contains(e.getKey()))
+                        stale.add(new String[]{w.code, e.getKey()});
+        }
+        for (String[] x : stale) removeSource(x[0], x[1]);
+        for (String c : codes) comboCheck(c, "init");
+    }
+
+    /** 한 종목의 조합식 결과를 다시 계산해 편입/이탈 */
+    private void comboCheck(String code, String kind) {
+        List<Cmb> cs = combos;
+        if (cs.isEmpty()) return;
+        String[] sn = slotNames;
+        List<String> add = new ArrayList<>(), rem = new ArrayList<>();
+        synchronized (lock) {
+            Watch w = watch.get(code);
+            if (w == null) return;
+            Set<Integer> on = new HashSet<>();
+            for (int i = 0; i < sn.length; i++) {
+                if (sn[i] == null || sn[i].isEmpty()) continue;
+                Src s = w.groups.get(sn[i]);
+                if (s != null && s.active) on.add(i + 1);
+            }
+            for (Cmb c : cs) {
+                boolean v = c.c.ev(on);
+                Src s = w.groups.get(c.name);
+                boolean act = s != null && s.active;
+                if (v && !act) add.add(c.name);
+                else if (!v && act) rem.add(c.name);
+            }
+        }
+        // 실시간 편입으로 조합이 완성되면 real(알림·자동매수), 재검색은 scan, 처음 목록·즉시검색은 표시만
+        String k = "real".equals(kind) ? "real" : "scan".equals(kind) ? "scan" : "search".equals(kind) ? "search" : "init";
+        for (String n : add) {
+            addSource(code, n, k, 0, 0);
+            if ("real".equals(k) || "scan".equals(k)) Logx.add("🔗 조합 완성 " + n + " ← " + code);
+        }
+        for (String n : rem) removeSource(code, n);
     }
 
     /** 🛠 앱 조건식 결과 (kind: init/real = 편입, null = 이탈) */
@@ -1166,6 +1276,7 @@ public final class Engine {
         Map<String, Object> a = eff(code);
         if (Json.b(gAlerts.get("on_exit")) && !Json.b(a.get("mute")) && cool(w.last, "exit:" + cond, ad(gAlerts, "cooldown_min")))
             kakao.push("⚪ [" + cond + "] 이탈\n" + w.label() + " " + Mkt.money(w.price) + " (" + pct(w.rate) + ")");
+        if (!cond.startsWith(COMBO)) comboCheck(code, "exit");
     }
 
     /** 감시 목록에서 삭제. group: 조건식 이름 / __manual__ / "" (모든 그룹) */
@@ -1187,6 +1298,7 @@ public final class Engine {
             dirty = true;
         }
         if (group == null || group.isEmpty() || MANUAL.equals(group)) removeFromWatchlistCfg(code);
+        comboCheck(code, "exit");
         return new Object[]{true, name + " 삭제됨" + (MANUAL.equals(group) || group == null || group.isEmpty() ? "" : " (다시 검색되면 횟수를 이어서 표시)")};
     }
 

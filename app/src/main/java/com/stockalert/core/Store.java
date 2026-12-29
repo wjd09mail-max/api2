@@ -14,7 +14,7 @@ import java.util.Map;
 
 /** 설정 저장소 + 로그 */
 public final class Store {
-    public static final int SLOT_COUNT = 5;
+    public static final int SLOT_COUNT = 10;
     private final File file;
     public final Object lock = new Object();
     public Map<String, Object> data;
@@ -36,6 +36,11 @@ public final class Store {
             fixed.add(i < slots.size() ? slots.get(i) : Json.map("enabled", false, "seq", "", "name", "", "buy", false));
         }
         data.put("slots", fixed);
+        List<Object> cb = Json.arr(data.get("combos"));
+        List<Object> cf = new ArrayList<>();
+        for (int i = 0; i < 5; i++)
+            cf.add(i < cb.size() ? cb.get(i) : Json.map("enabled", false, "expr", "", "name", "", "buy", false));
+        data.put("combos", cf);
         save();
     }
 

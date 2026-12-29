@@ -26,7 +26,10 @@ input[type=checkbox]:checked::after{content:"";width:6px;height:12px;border:soli
 label{display:block;font-size:13px;color:var(--mu);margin:8px 0 4px}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.nf{flex:none}
 .slot{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.slot:last-child{border:0}
-.slot .n{width:18px;color:var(--mu);font-weight:700;text-align:center;flex:none}.slot select,.slot input[type=text]{flex:1;min-width:0}
+.slot .n{width:18px;color:var(--mu);font-weight:700;text-align:center;flex:none}
+.crow{padding:8px 0;border-bottom:1px solid var(--line)}.crow:last-child{border:0}.crow .l1{display:flex;gap:6px;align-items:center}.crow .n{width:18px;color:var(--mu);font-weight:700;text-align:center;flex:none}
+.crow .cex{flex:1.3;min-width:0;font-family:ui-monospace,monospace;font-weight:700}.crow .cnm{flex:1;min-width:0}.crow .ci{font-size:12.5px;margin:4px 0 0 24px;color:var(--mu);word-break:keep-all}.crow .ci.err{color:#ff6b6b}
+.ops{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}.ops button{padding:5px 10px;font-size:13px;font-family:ui-monospace,monospace}.slot select,.slot input[type=text]{flex:1;min-width:0}
 .badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:20px;background:#26324b;color:#b9c6e0;margin:1px 3px 1px 0;white-space:nowrap;font-weight:600}
 .badge.live{background:#173d2a;color:#5be39a}.badge.hit{background:#3a2330;color:#ff8fa3}.badge.off{background:#3a3220;color:#ffc35a}
 .up{color:var(--up)}.dn{color:var(--dn)}
@@ -270,6 +273,10 @@ body.us .kronly{display:none!important}body:not(.us) .usonly{display:none!import
   <div class="card"><h2>조건검색식 슬롯</h2>
   <div class="mu">영웅문4 [0150]에서 저장한 조건식을 고르세요. <b>체크 + 적용</b> = 감시(편입 시 알림), <b>💰</b> = 편입 시 자동매수(매매 탭에서 ON 필요), <b>🔍</b> = 지금 바로 1회 검색.</div>
   <div id="slots" style="margin-top:6px"></div>
+  <div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)"><b>🔗 조합 감시</b> <span class="mu">— 슬롯 번호를 묶어, 조건이 겹친 종목만 따로 알림 · 💰자동매수</span>
+  <div class="mu" style="margin-top:4px"><b>&</b> 그리고(모두) · <b>|</b> 또는 · <b>^</b> XOR(딱 하나만) · <b>!</b> 아님 · 괄호<br>예) <b>1&2</b> = 1번과 2번에 동시에 걸림 · <b>2&4&6</b> · <b>1^3</b> = 1번이나 3번 중 하나만 · <b>(1|2)&!5</b></div>
+  <div class="ops"><button class="sec" data-act="cop" data-v="&">&</button><button class="sec" data-act="cop" data-v="|">|</button><button class="sec" data-act="cop" data-v="^">^</button><button class="sec" data-act="cop" data-v="!">!</button><button class="sec" data-act="cop" data-v="(">(</button><button class="sec" data-act="cop" data-v=")">)</button><button class="sec" data-act="cop" data-v="⌫">⌫</button></div>
+  <div id="combos"></div></div>
   <label>검색 방식</label><select id="scanSel"><option value="0">⚡ 실시간 (편입 즉시)</option><option value="1">1분마다 재검색</option><option value="3">3분마다 재검색</option><option value="5">5분마다 재검색</option><option value="10">10분마다 재검색</option><option value="30">30분마다 재검색</option></select>
   <div class="row" style="margin-top:10px"><button class="sec" data-act="conds">↻ 목록 불러오기</button><button data-act="saveSlots">적용</button></div>
   <div class="help" id="condhelp"></div></div>
@@ -458,6 +465,7 @@ function render(){
  $('#recips').innerHTML=S.recipients.length?S.recipients.map(r=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>💬 <b>${esc(r.name)}</b> <span class="mu">(~${r.ok_until})</span>${r.scope_ok?'':' <span class="badge off">메시지 권한 없음</span>'}</span><button class="sec sm nf" data-act="delR" data-n="${enc(r.name)}">삭제</button></div>`).join(''):'<div class="mu">아직 연결된 사람이 없습니다.</div>';
  $('#ruri').textContent=S.redirect_uri;$('#myip').textContent='현재 공인 IP: '+(S.public_ip||'-');$('#ver').textContent='버전 '+S.version;
  const sig=JSON.stringify([S.conditions,S.active]);if(sig!==condSig||!formsFilled){condSig=sig;renderSlots(formsFilled?readSlots():S.slots);}
+ if(!formsFilled)renderCombos(S.combos);else comboInfo();
  $('#condhelp').innerHTML=(S.conditions.length?`불러온 조건식 ${S.conditions.length}개 · 실시간 감시 중: ${Object.values(S.active).map(n=>`<span class="badge live">${esc(n)}</span>`).join('')||'없음'}`:'조건식 목록은 ▶시작(키움 연결) 후 자동으로 불러옵니다.')+'<br>결과가 안 나오면 📜로그 탭의 <b>수신 CNSRREQ</b> 줄을 캡처해 보내 주세요.';
  if(!formsFilled){formsFilled=true;const a=S.alerts;for(const k in a){const el=$('#a_'+k);if(!el)continue;if(el.type==='checkbox')el.checked=!!a[k];else el.value=a[k];}
   $('#wl').value=S.watchlist;$('#scanSel').value=String(S.scan_min||0);const s=S.settings;$('#s_appkey').value=s.appkey;$('#s_secretkey').value=s.secretkey;$('#s_mock').checked=s.mock;$('#s_krest').value=s.kakao_rest_key;$('#s_ksecret').value=s.kakao_client_secret;}
@@ -467,6 +475,30 @@ function renderSlots(slots){const C=S.conditions;const live=Object.keys(S.active
   const inp=C.length?`<select data-i="${i}" class="sel"><option value="">— 조건식 선택 —</option>${C.map(([q,n])=>`<option value="${esc(q)}" ${(q===s.seq||n===s.name)?'selected':''}>${esc(n)}</option>`).join('')}${(s.name&&!C.some(([q,n])=>n===s.name))?`<option value="" selected>(없음) ${esc(s.name)}</option>`:''}</select>`
   :`<input type="text" data-i="${i}" class="txt" placeholder="조건식 이름" value="${esc(s.name)}">`;
   return `<div class="slot"><span class="n">${i+1}</span><input type="checkbox" class="en" ${s.enabled?'checked':''}>${inp}${on?'<span class="badge live nf">감시중</span>':''}<button class="ic nf tg ${s.buy?'on':''}" data-act="buyTg" title="편입 시 자동매수">💰</button><button class="ic nf" data-act="search" data-i="${i}">🔍</button><button class="ic nf" data-act="condQ" data-i="${i}" title="조건식 분석">❓</button></div>`;}).join('');}
+// ── 🔗 조합 감시 ──
+let cFocus=null;
+function cWords(s){return String(s||'').toLowerCase().replace(/그리고|and/g,'&').replace(/xor/g,'^').replace(/또는|or/g,'|').replace(/아님|not/g,'!').replace(/&&/g,'&').replace(/\|\|/g,'|').replace(/[+*,]/g,'&');}
+function cParse(src){const t=[];const x=cWords(src);
+ for(let i=0;i<x.length;){const c=x[i];if(/\s/.test(c)){i++;continue;}if(/\d/.test(c)){let j=i;while(j<x.length&&/\d/.test(x[j]))j++;t.push(x.slice(i,j));i=j;continue;}if('&|^!()'.includes(c)){t.push(c);i++;continue;}throw `'${c}' 는 쓸 수 없어요`;}
+ if(!t.length)return null;let p=0;const nm=n=>{const s=(S.slots||[])[n-1];return s&&s.name?s.name:'(빈 슬롯)';};const used=[];
+ const list=(sub,op,word)=>{const a=[sub()];while(t[p]===op){p++;a.push(sub());}return a.length>1?'('+a.join(word)+')':a[0];};
+ const un=()=>{const k=t[p++];if(k==null)throw '식이 중간에 끝났어요';if(k==='!')return '['+un()+' 아님]';if(k==='('){const v=or();if(t[p]!==')')throw "')' 가 빠졌어요";p++;return v;}
+  if(/^\d+$/.test(k)){const n=+k;if(n<1||n>10)throw `슬롯 ${n} 은 없어요 (1~10)`;used.push(n);return n+'.'+nm(n);}throw `'${k}' 근처가 잘못됐어요`;};
+ const and=()=>list(un,'&',' 그리고 '),xr=()=>{const a=[and()];while(t[p]==='^'){p++;a.push(and());}return a.length>1?'['+a.join(', ')+' 중 딱 하나만]':a[0];},or=()=>list(xr,'|',' 또는 ');
+ let r=or();if(p<t.length)throw `'${t[p]}' 근처가 잘못됐어요`;if(r.startsWith('(')&&r.endsWith(')'))r=r.slice(1,-1);
+ const off=used.filter(n=>{const s=(S.slots||[])[n-1];return !s||!s.enabled||!s.name;});return {text:r,off};}
+function cName(c){return '🔗 '+((c.name||'').trim()||cWords(c.expr).replace(/\s+/g,''));}
+function renderCombos(cs){cs=cs||[];while(cs.length<5)cs.push({enabled:false,expr:'',name:'',buy:false});
+ $('#combos').innerHTML=cs.slice(0,5).map((c,i)=>`<div class="crow" data-i="${i}"><div class="l1"><span class="n">${i+1}</span><input type="checkbox" class="cen" ${c.enabled?'checked':''}><input type="text" class="cex" placeholder="예) 1&2" value="${esc(c.expr||'')}" autocomplete="off" autocapitalize="off" inputmode="text"><input type="text" class="cnm" placeholder="이름(선택)" value="${esc(c.name||'')}"><button class="ic nf tg ${c.buy?'on':''}" data-act="buyTg" title="조합 완성 시 자동매수">💰</button></div><div class="ci"></div></div>`).join('');
+ comboInfo();}
+function readCombos(){return [...document.querySelectorAll('.crow')].map(d=>({enabled:d.querySelector('.cen').checked,expr:d.querySelector('.cex').value.trim(),name:d.querySelector('.cnm').value.trim(),buy:d.querySelector('.tg').classList.contains('on')}));}
+function comboInfo(){document.querySelectorAll('.crow').forEach(d=>{const ci=d.querySelector('.ci');const ex=d.querySelector('.cex').value;
+  if(!ex.trim()){ci.className='ci';ci.textContent='';return;}
+  try{const r=cParse(ex);const nm=cName({expr:ex,name:d.querySelector('.cnm').value});const n=(S.watch||[]).filter(w=>w.groups.some(g=>g.name===nm&&g.active)).length;
+   ci.className='ci';ci.innerHTML='= '+esc(r.text)+(d.querySelector('.cen').checked?` · 지금 <b>${n}</b>종목`:'')+(r.off.length?` <span style="color:#f5a524">⚠ 슬롯 ${r.off.join(',')} 꺼짐/비어 있음</span>`:'');}
+  catch(e){ci.className='ci err';ci.textContent='⚠ '+e;}});}
+document.addEventListener('focusin',e=>{if(e.target.classList&&e.target.classList.contains('cex'))cFocus=e.target;});
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#combos'))comboInfo();});
 function readSlots(){const C=S.conditions;return [...document.querySelectorAll('.slot')].map((d,i)=>{const en=d.querySelector('.en').checked;const buy=d.querySelector('.tg').classList.contains('on');const sel=d.querySelector('.sel'),txt=d.querySelector('.txt');
  if(sel){const q=sel.value;const c=C.find(x=>x[0]===q);if(c)return{enabled:en,seq:c[0],name:c[1],buy};const old=S.slots[i]||{};return{enabled:en,seq:'',name:sel.selectedOptions[0]&&sel.selectedOptions[0].text.startsWith('(없음)')?old.name:'',buy};}
  return{enabled:en,seq:'',name:txt.value.trim(),buy};});}
@@ -669,7 +701,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  case 'acBal':acLoadBal();break; case 'acDay':acLoadDay();break; case 'acDayRow':acDaySheet(code);break;
  case 'acRow':{if(held(code))posSheet(code);else location.href=chartUrl(code);break;}
   case 'start':act('/api/start');break; case 'stop':act('/api/stop');break; case 'conds':act('/api/conditions');break;
- case 'saveSlots':{const sm=+$('#scanSel').value;if(sm!==S.scan_min)await api('/api/alerts',{scan_min:sm});act('/api/slots',{slots:readSlots()});break;}
+ case 'saveSlots':{const sm=+$('#scanSel').value;if(sm!==S.scan_min)await api('/api/alerts',{scan_min:sm});act('/api/slots',{slots:readSlots(),combos:readCombos()});break;}
+ case 'cop':{const el=cFocus||document.querySelector('.cex');if(!el)break;const v=b.dataset.v;if(v==='⌫')el.value=el.value.slice(0,-1);else el.value+=v;el.focus();comboInfo();break;}
  case 'startAsk':startSheet();break;
  case 'mode':{const sm=+b.dataset.m;closeSheet();await api('/api/alerts',{scan_min:sm});$('#scanSel').value=String(sm);act('/api/start');break;}
  case 'search':{const s=readSlots()[+b.dataset.i];if(!s.seq&&!s.name){toast('조건식을 먼저 선택하세요');break;}const r=await act('/api/search',{seq:s.seq||s.name});if(r&&r.ok)document.querySelector('nav a[data-t=watch]').click();break;}
@@ -788,7 +821,7 @@ function condRow(si,ci,c,kind){const L=(kind==='buy'?SBUY:SSELL).filter(x=>!US||
  if(c.t==='time')h+=`<input data-ed="at" ${A} type="time" value="${c.at||'14:30'}" style="width:110px">`;
  return h+`<span class="sp"></span><button class="ic" data-act="edDelCond" ${A} title="조건 삭제">✕</button></div>`;}
 function renderED(){const e=ED,slots=(S.slots||[]).filter(x=>x&&x.name),sc=$('#sheet')?$('#sheet').scrollTop:0;
- const allSlots=[...new Set([...slots.map(x=>x.name),...e.slots])];
+ const allSlots=[...new Set([...slots.map(x=>x.name),...(S.combos||[]).filter(c=>c.enabled&&c.expr).map(cName),...e.slots])];
  openSheet(`<h3>📖 스토리 ${e.id?'수정':'만들기'}</h3>
  <label>이름</label><input data-ed="name" value="${esc(e.name)}">
  <label>① 편입 조건식 — 여기에 편입되면 시작 (직접 추가도 가능)</label><div class="chips">${allSlots.map(n=>`<label class="chip"><input type="checkbox" data-ed="slot" value="${esc(n)}" ${e.slots.includes(n)?'checked':''}>${esc(n)}</label>`).join('')||'<span class="mu">조건식 탭에서 조건식을 먼저 고르세요</span>'}</div>
@@ -886,8 +919,9 @@ async function condQ(name){openSheet(`<h3>❓ ${esc(name)}</h3><div id="cqBody" 
  catch(e){$('#cqBody').textContent='분석 실패';}}
 
 /* ───── 버전 · 업데이트 내역 ───── */
-const UI_VER='4.2.0';
+const UI_VER='4.3.0';
 const RELEASES=[
+ {v:'4.3.0',d:'2026-12-29',items:['조건검색식 슬롯 5개 → 10개','🔗 조합 감시: 슬롯 번호를 묶어 겹친 종목만 따로 알림 · 💰자동매수 (예: 1&2, 2&4&6)','& 그리고 · | 또는 · ^ XOR(딱 하나만) · ! 아님 · 괄호','조합 그룹은 감시 탭에 🔗 그룹으로 표시, 📖 스토리 편입 조건으로도 선택 가능']},
  {v:'4.2.0',d:'2026-12-27',items:['🛠 조건식 만들기: 영웅문 방식(항목 A·B·C + 조합식) · 항목마다 설명과 영웅문 검색어','🧪 기간 검증: 보유 기간별 승률·평균수익·최대상승/하락 · 아무 날 산 것과 비교 · 엑셀','🔬 선택 종목 공통 조건 찾기 (급등 첫날 / 급등 전날 / 지정일)','📡 앱이 직접 실시간 검색 → 감시 탭 🛠 그룹 · 카톡 알림 · 자동매수','📋 영웅문 따라 만들기 안내 · 📤 파일 내보내기 / 📥 가져오기']},
  {v:'4.1.0',d:'2026-12-23',items:['⭐ 감시 탭: 관심종목을 지수 바로 아래로','🏭 종목 줄: 프로그램 · 외인 · 기관 순매수 (1분·5분 대신)','📖 관심종목에서 저장된 스토리를 골라 바로 시작','폴드 전면 화면: 프로그램 상세의 프로그램·개인·외국인·기관 한 줄','☁️ Firebase 백업·불러오기: 설정 · 스토리 · 당일 매매와 수익률 · 조건검색 기록']},
  {v:'4.0.0',d:'2026-12-22',items:['🇺🇸 미국주식용 앱 추가 (흰 화면 · 따로 설치 · 국내 앱과 동시 사용 가능)','미국: 키움 REST 미국주식 시세·주문·잔고·조건검색(영웅문Global) · 정규장 + 주간거래 매매','미국: 지수는 SPY·QQQ·DIA ETF로 대신 · 지정가(빠른지정가) 주문 · 안 잡힌 주문 자동 취소','국내 앱은 기능 변화 없음']},
