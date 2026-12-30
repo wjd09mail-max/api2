@@ -144,7 +144,7 @@ public class MainActivity extends Activity {
     private void saveReport(String kind, String act) {
         AppCore c = AlertService.core();
         if (c == null) return;
-        Toast.makeText(this, "엑셀 파일을 만드는 중… (종목이 많으면 최대 1분)", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "파일을 만드는 중… (엑셀은 종목이 많으면 최대 1분)", Toast.LENGTH_SHORT).show();
         new Thread(() -> {
             Object[] r = c.report(kind);
             if (!(Boolean) r[0]) {

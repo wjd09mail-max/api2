@@ -1046,9 +1046,171 @@ public final class Trader {
     /** 프로그램 매도조건을 쓰는 보유 종목 */
     Set<String> progCodes() {
         Set<String> out = new HashSet<>();
+        boolean rule = false;
+        for (Object o : Json.arr(t.get("prog_rules"))) if (Json.b(Json.obj(o).get("enabled"))) rule = true;
         synchronized (lock) {
             for (Pos p : pos.values())
-                if (p.qty > 0 && effv(p.code, "prog_on") > 0 && autoOn(p)) out.add(p.code);
+                if (p.qty > 0 && (rule || effv(p.code, "prog_on") > 0 && autoOn(p))) out.add(p.code);
+        }
+        return out;
+    }
+
+    // ───────── 🏭 프로그램 급감/급증 매매 규칙 ─────────
+    private final Map<String, String> progFired = new java.util.concurrent.ConcurrentHashMap<>();   // 규칙id|종목 → 날짜
+
+    static String progRuleCond(Map<String, Object> r) {
+        int w = (int) Json.d(r.get("win"), 10);
+        String span = w > 0 ? "최근 " + w + "분 " : "오늘 ";
+        boolean up = "surge".equals(Json.s(r.get("dir")));
+        return "프로그램 순매수가 " + span + (up ? "저점" : "고점") + " 대비 " + Engine.g(Json.d(r.get("pct"), 30)) + "% 이상 "
+                + (up ? "급증" : "급감") + " (" + (up ? "늘어난 양 " : "고점 ") + Program.q(Json.d(r.get("base"), 0)) + "주 이상)";
+    }
+
+    static String progRuleAct(Map<String, Object> r) {
+        String a = Json.s(r.get("act"));
+        String tg;
+        switch (Json.s(r.get("target"))) {
+            case "watch": tg = "⭐관심종목"; break;
+            case "cond": tg = "🔎조건검색 종목"; break;
+            case "held": tg = "보유 종목"; break;
+            default: tg = "감시 중인 모든 종목";
+        }
+        if ("buy".equals(a)) return tg + " → 💰 " + Mkt.money(Json.d(r.get("amount"), 0)) + " 매수";
+        return tg + "(보유분) → " + ("sell_half".equals(a) ? "절반 매도" : "전량 매도");
+    }
+
+    private boolean progTarget(Map<String, Object> r, String code) {
+        switch (Json.s(r.get("target"))) {
+            case "held": synchronized (lock) { Pos p = pos.get(code); return p != null && p.qty > 0; }
+            case "watch": return eng.manualCodes().contains(code);
+            case "cond": return eng.detectedCodes().contains(code);
+            default: return true;
+        }
+    }
+
+    private void progRules(String code) {
+        Program pg = program;
+        if (pg == null || Mkt.US) return;
+        String d = today();
+        for (Object o : Json.arr(t.get("prog_rules"))) {
+            Map<String, Object> r = Json.obj(o);
+            if (!Json.b(r.get("enabled"))) continue;
+            String key = Json.s(r.get("id")) + "|" + code;
+            if (d.equals(progFired.get(key))) continue;
+            if (!progTarget(r, code)) continue;
+            double[] w = pg.swing(code, (int) Json.d(r.get("win"), 10));
+            if (w == null) continue;
+            double pct = Json.d(r.get("pct"), 30), base = Math.max(1, Json.d(r.get("base"), 0));
+            boolean up = "surge".equals(Json.s(r.get("dir")));
+            String why;
+            if (up) {
+                double rise = w[0] - w[2], den = Math.max(Math.abs(w[2]), base);
+                if (rise < base || rise / den * 100 < pct) continue;
+                why = String.format(Locale.KOREA, "프로그램 순매수 %s → %s주 (%+.0f%%) 급증", Program.q(w[2]), Program.q(w[0]), rise / den * 100);
+            } else {
+                if (w[1] < base) continue;
+                double drop = (w[1] - w[0]) / w[1] * 100;
+                if (drop < pct) continue;
+                why = String.format(Locale.KOREA, "프로그램 순매수 고점 %s → %s주 (−%.0f%%) 급감", Program.q(w[1]), Program.q(w[0]), drop);
+            }
+            String act = Json.s(r.get("act"));
+            String lb = label(code, eng.nameOf(code));
+            if ("buy".equals(act)) {
+                synchronized (lock) {
+                    Pos p = pos.get(code);
+                    if (p != null && p.qty > 0) continue;
+                }
+                String blk = autoBuyBlock(code);
+                if (blk != null) {
+                    if (permanentBlock(blk)) progFired.put(key, d);
+                    Logx.add("🏭 프로그램 규칙 매수 건너뜀 " + lb + ": " + blk, "debug");
+                    continue;
+                }
+                progFired.put(key, d);
+                final double amt = Json.d(r.get("amount"), n("buy_amount"));
+                final String reason = "🏭 " + why;
+                q.offer(() -> placeBuy(code, eng.nameOf(code), eng.priceOf(code), amt, 0, !"limit".equals(Json.s(t.get("order_type"))), 0, true, reason, true));
+                kakao.push("🏭 프로그램 " + (up ? "급증" : "급감") + " → 매수\n" + lb + "\n" + why);
+            } else {
+                int qty;
+                synchronized (lock) {
+                    Pos p = pos.get(code);
+                    if (p == null || p.qty <= 0 || p.sellPending) continue;
+                    qty = "sell_half".equals(act) ? Math.max(1, p.qty / 2) : 0;
+                }
+                progFired.put(key, d);
+                Object[] res = sell(code, qty, "🏭 " + why, true);
+                Logx.add("🏭 프로그램 규칙 " + lb + " " + why + " → " + ("sell_half".equals(act) ? "절반 매도" : "전량 매도") + " : " + res[1], "warn");
+                kakao.push("🏭 프로그램 " + (up ? "급증" : "급감") + " → " + ("sell_half".equals(act) ? "절반 매도" : "전량 매도") + "\n" + lb + "\n" + why);
+            }
+        }
+    }
+
+    public Object[] editProgRule(String op, Map<String, Object> in) {
+        synchronized (cfg.lock) {
+            Map<String, Object> tr = cfg.sec("trade");
+            List<Object> rules = new ArrayList<>(Json.arr(tr.get("prog_rules")));
+            String id = Json.s(in.get("id"));
+            String msg;
+            if ("del".equals(op) || "toggle".equals(op) || "rearm".equals(op)) {
+                Map<String, Object> found = null;
+                for (Object o : rules) if (id.equals(Json.s(Json.obj(o).get("id")))) found = Json.obj(o);
+                if (found == null) return new Object[]{false, "규칙을 찾을 수 없습니다"};
+                if ("del".equals(op)) rules.remove(found);
+                else if ("toggle".equals(op)) found.put("enabled", !Json.b(found.get("enabled")));
+                else progFired.keySet().removeIf(k -> k.startsWith(id + "|"));
+                msg = "del".equals(op) ? "규칙 삭제" : "toggle".equals(op) ? "켜기/끄기 변경" : "오늘 다시 실행 가능";
+            } else {
+                String dir = "surge".equals(Json.s(in.get("dir"))) ? "surge" : "drop";
+                String act = Json.s(in.get("act"));
+                if (!java.util.Arrays.asList("sell_all", "sell_half", "buy").contains(act)) return new Object[]{false, "동작을 선택하세요"};
+                String tg = Json.s(in.get("target"));
+                if (!java.util.Arrays.asList("held", "watch", "cond", "all").contains(tg)) tg = "buy".equals(act) ? "cond" : "held";
+                if ("buy".equals(act) && "held".equals(tg)) return new Object[]{false, "매수 대상은 관심종목·조건검색 종목·전체 중에서 고르세요"};
+                double pct = Json.d(Json.s(in.get("pct")).replace(",", ""), 0);
+                if (pct <= 0 || pct > 1000) return new Object[]{false, "몇 % 인지 입력하세요"};
+                double base = Json.d(Json.s(in.get("base")).replace(",", ""), 0);
+                if (base < 1) return new Object[]{false, "기준 수량(주)을 입력하세요 – 너무 작으면 잔잔한 움직임에도 실행됩니다"};
+                double win = Math.max(0, Math.min(390, Json.d(in.get("win"), 10)));
+                Map<String, Object> r = Json.map("id", id.isEmpty() ? "p" + System.currentTimeMillis() : id, "enabled", true, "dir", dir, "pct", pct,
+                        "base", base, "win", win, "target", tg, "act", act);
+                if ("buy".equals(act)) {
+                    double amt = Json.d(Json.s(in.get("amount")).replace(",", ""), 0);
+                    if (amt <= 0) return new Object[]{false, "매수 금액을 입력하세요"};
+                    r.put("amount", amt);
+                }
+                Map<String, Object> old = null;
+                for (Object o : rules) if (!id.isEmpty() && id.equals(Json.s(Json.obj(o).get("id")))) old = Json.obj(o);
+                if (old != null) {
+                    r.put("enabled", old.get("enabled"));
+                    rules.set(rules.indexOf(old), r);
+                } else {
+                    if (rules.size() >= 10) return new Object[]{false, "규칙은 최대 10개까지"};
+                    rules.add(r);
+                }
+                msg = (old != null ? "규칙 수정: " : "규칙 추가: ") + progRuleCond(r) + " → " + progRuleAct(r);
+            }
+            tr.put("prog_rules", rules);
+            cfg.save();
+            reload();
+            return new Object[]{true, msg};
+        }
+    }
+
+    private List<Object> progRulesView() {
+        List<Object> out = new ArrayList<>();
+        String d = today();
+        for (Object o : Json.arr(t.get("prog_rules"))) {
+            Map<String, Object> r = Json.obj(o);
+            List<Object> fired = new ArrayList<>();
+            String id = Json.s(r.get("id"));
+            for (Map.Entry<String, String> e : progFired.entrySet())
+                if (e.getKey().startsWith(id + "|") && d.equals(e.getValue())) { String c = e.getKey().substring(id.length() + 1); fired.add(label(c, eng.nameOf(c))); }
+            Map<String, Object> v = new LinkedHashMap<>(r);
+            v.put("cond", progRuleCond(r));
+            v.put("action", progRuleAct(r));
+            v.put("fired", fired);
+            out.add(v);
         }
         return out;
     }
@@ -1061,6 +1223,11 @@ public final class Trader {
     public void onProgram(String code) {
         Program pg = program;
         if (pg == null) return;
+        try {
+            progRules(code);
+        } catch (Exception e) {
+            Logx.add("프로그램 규칙 오류: " + e, "warn");
+        }
         String reason = null;
         synchronized (lock) {
             Pos p = pos.get(code);
@@ -1906,7 +2073,7 @@ public final class Trader {
                     "block", block == null ? "" : block, "halted", halted, "halt_reason", haltReason,
                     "buys_today", (double) buysToday, "max_buys", n("max_buys"), "realized", realized, "eval_pl", evalPl,
                     "positions", ps, "orders", new ArrayList<Object>(orders.subList(0, Math.min(60, orders.size()))),
-                    "balance_err", balanceErr, "rules", rulesView(), "plans", plansView(), "ix", ixView(), "session", Mkt.session(), "us_day", usDay());
+                    "balance_err", balanceErr, "rules", rulesView(), "prog_rules", progRulesView(), "plans", plansView(), "ix", ixView(), "session", Mkt.session(), "us_day", usDay());
         }
     }
 

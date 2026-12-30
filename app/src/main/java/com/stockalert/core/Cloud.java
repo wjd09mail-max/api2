@@ -47,6 +47,79 @@ public final class Cloud {
         Thread t = new Thread(this::autoLoop, "cloud");
         t.setDaemon(true);
         t.start();
+        Thread lt = new Thread(this::logLoop, "cloud-log");
+        lt.setDaemon(true);
+        lt.start();
+    }
+
+    // ───────── 📜 로그 파일 → 클라우드 (10분마다, 하루치 1개를 덮어쓰기) ─────────
+    static long LOG_MS = System.getenv("STOCK_ALERT_LOG_SEC") != null ? Long.parseLong(System.getenv("STOCK_ALERT_LOG_SEC")) * 1000 : 600_000;
+    private static final int LOG_MAX = 900_000;            // 올리는 글자 수 상한 (넘으면 최근 것만)
+    private volatile String logMsg = "";
+    private volatile long logAt = 0;
+    private long logSize = -1;
+    private String logDay = "";
+
+    boolean logOn() {
+        Object v = cfg.sec("firebase").get("log");
+        return v == null || Json.b(v);          // 기본 켜짐
+    }
+
+    public synchronized Object[] uploadLog(boolean force) {
+        try {
+            Logx.flush();
+            File f = Logx.todayFile();
+            if (f == null || !f.exists()) return new Object[]{false, "오늘 로그가 아직 없습니다"};
+            String day = f.getName().replace(".log", "");
+            if (!force && f.length() == logSize && day.equals(logDay)) return new Object[]{true, "바뀐 내용 없음"};
+            String txt = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+            boolean cut = txt.length() > LOG_MAX;
+            if (cut) {
+                txt = txt.substring(txt.length() - LOG_MAX);
+                int nl = txt.indexOf('\n');
+                if (nl >= 0) txt = txt.substring(nl + 1);
+            }
+            int lines = 0;
+            for (int i = 0; i < txt.length(); i++) if (txt.charAt(i) == '\n') lines++;
+            rtdb("PUT", "/log", Json.map("day", day, "time", Trader.hms(), "saved", (double) System.currentTimeMillis(),
+                    "lines", (double) lines, "cut", cut, "app", AppCore.VERSION, "text", txt));
+            logSize = f.length();
+            logDay = day;
+            logAt = System.currentTimeMillis();
+            logMsg = "📜 로그 올림 " + Trader.hms() + " · " + lines + "줄" + (cut ? " (최근 것만)" : "");
+            return new Object[]{true, logMsg};
+        } catch (Exception e) {
+            logMsg = "📜 로그 올리기 실패: " + e.getMessage();
+            Logx.add(logMsg, "debug");
+            return new Object[]{false, logMsg};
+        }
+    }
+
+    /** 클라우드에 있는 로그 (다른 폰에서 확인용) */
+    public Object[] readLog() {
+        try {
+            Object o = rtdb("GET", "/log", null);
+            if (o == null) return new Object[]{false, "클라우드에 올린 로그가 없습니다"};
+            return new Object[]{true, "", o};
+        } catch (Exception e) {
+            return new Object[]{false, e.getMessage()};
+        }
+    }
+
+    private void logLoop() {
+        long next = (System.currentTimeMillis() / LOG_MS + 1) * LOG_MS;      // 10분 단위 (xx:00, xx:10 …)
+        while (true) {
+            try {
+                Thread.sleep(Math.max(1000, Math.min(30_000, next - System.currentTimeMillis())));
+                if (System.currentTimeMillis() < next) continue;
+                next = (System.currentTimeMillis() / LOG_MS + 1) * LOG_MS;
+                if (!configured() || !logOn()) continue;
+                uploadLog(false);
+            } catch (InterruptedException e) {
+                return;
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     private String s(String k) {
@@ -351,7 +424,8 @@ public final class Cloud {
 
     public Map<String, Object> view() {
         return Json.map("on", configured(), "auto", cfg.bool("firebase", "auto"), "email", s("email"), "db_url", s("db_url"),
-                "has_key", !s("api_key").isEmpty(), "has_pw", !s("password").isEmpty(), "last", lastMsg, "last_at", (double) lastAt);
+                "has_key", !s("api_key").isEmpty(), "has_pw", !s("password").isEmpty(), "last", lastMsg, "last_at", (double) lastAt,
+                "log", logOn(), "log_last", logMsg, "log_at", (double) logAt, "log_min", (double) (LOG_MS / 60_000));
     }
 
     /** 자동 백업: 켜져 있으면 30분마다 (내용이 바뀌었을 때만) */

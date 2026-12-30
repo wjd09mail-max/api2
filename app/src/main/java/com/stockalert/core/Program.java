@@ -229,6 +229,25 @@ public final class Program {
         }
     }
 
+    /** 최근 N분(0=오늘 전체) 순매수 {지금, 고점, 저점, 고점시각, 저점시각}. 자료 없거나 묵었으면 null */
+    public double[] swing(String code, int minutes) {
+        Series se = data.get(code);
+        if (se == null || System.currentTimeMillis() - se.at > 180_000) return null;
+        synchronized (se) {
+            if (se.pts.isEmpty()) return null;
+            Map<Long, double[]> sub = minutes > 0 ? se.pts.tailMap(System.currentTimeMillis() - minutes * 60_000L, true) : se.pts;
+            if (sub.isEmpty()) return null;
+            double now = se.pts.lastEntry().getValue()[0], hi = -Double.MAX_VALUE, lo = Double.MAX_VALUE;
+            long ht = 0, lt = 0;
+            for (Map.Entry<Long, double[]> e : sub.entrySet()) {
+                double v = e.getValue()[0];
+                if (v > hi) { hi = v; ht = e.getKey(); }
+                if (v < lo) { lo = v; lt = e.getKey(); }
+            }
+            return new double[]{now, hi, lo, ht, lt};
+        }
+    }
+
     /** 화면용 {net, d1, d5, buy, sell, amt, at, candles:[[분시각, 시, 고, 저, 종]]} */
     public Map<String, Object> view(String code, int n) {
         Series se = data.get(code);

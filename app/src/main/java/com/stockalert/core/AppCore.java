@@ -27,8 +27,8 @@ import java.util.Map;
 
 /** 앱 본체: 설정 + 카카오 + 엔진 + 내장 웹서버(127.0.0.1) */
 public final class AppCore {
-    public static final String VERSION = "4.3.0";
-    public static final String BUILD_DATE = "2026-12-29";
+    public static final String VERSION = "4.4.0";
+    public static final String BUILD_DATE = "2026-12-30";
     public final Store cfg;
     public final Kakao kakao;
     public final Engine engine;
@@ -50,6 +50,7 @@ public final class AppCore {
     private volatile boolean serving = false;
 
     public AppCore(File configFile, String pageHtml, Kakao.Notifier notifier) {
+        Logx.setDir(new File(configFile.getAbsoluteFile().getParentFile(), "logs"));
         this.cfg = new Store(configFile);
         this.notifier = notifier;
         this.kakao = new Kakao(cfg, notifier);
@@ -284,6 +285,20 @@ public final class AppCore {
             String nm = Json.s(f.get("name")).replaceAll("[\\\\/:*?\"<>|\\s]+", "_");
             return new Object[]{true, "", ("\uFEFF" + Formula.heroGuide(f)).getBytes(java.nio.charset.StandardCharsets.UTF_8), "영웅문안내_" + nm + ".txt", "text/plain"};
         }
+        if ("log".equals(kind)) {
+            Logx.flush();
+            java.io.File f = Logx.todayFile();
+            try {
+                byte[] b = f != null && f.exists() ? java.nio.file.Files.readAllBytes(f.toPath()) : new byte[0];
+                byte[] bom = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
+                byte[] out = new byte[b.length + 3];
+                System.arraycopy(bom, 0, out, 0, 3);
+                System.arraycopy(b, 0, out, 3, b.length);
+                return new Object[]{true, "", out, "StockAlert_로그_" + Trader.today() + ".txt", "text/plain"};
+            } catch (Exception e) {
+                return new Object[]{false, "로그 파일 읽기 실패: " + e.getMessage()};
+            }
+        }
         return "trades".equals(kind) ? reports.tradeReport() : reports.condReport();
     }
     private static final String HTML = "text/html; charset=utf-8";
@@ -304,7 +319,7 @@ public final class AppCore {
                 if (t == null) t = q.get("t");
                 if (!authed(t)) return new Object[]{401, JSON, "{\"error\":\"PIN\"}"};
                 String kd = q.get("kind");
-                Object[] r = report(kd != null ? kd : path.contains("trade") ? "trades" : path.contains("hist") ? "hist" : path.contains("fbt") ? "fbt" : "cond");
+                Object[] r = report(kd != null ? kd : path.contains("trade") ? "trades" : path.contains("hist") ? "hist" : path.contains("/log") ? "log" : path.contains("fbt") ? "fbt" : "cond");
                 if (!(Boolean) r[0]) return new Object[]{500, "text/plain; charset=utf-8", String.valueOf(r[1])};
                 String fn = (String) r[3];
                 String enc;
@@ -530,6 +545,8 @@ public final class AppCore {
             }
             case "/api/trade/ixrule":
                 return trader.editRule(Json.s(b.get("op")), Json.obj(b.get("rule")));
+            case "/api/trade/prog_rule":
+                return trader.editProgRule(Json.s(b.get("op")), Json.obj(b.get("rule")));
             case "/api/trade/pos":
                 return trader.setPos(Engine.cleanCode(b.get("code")), Json.obj(b.get("settings")), Json.b(b.get("reset")));
             case "/api/trade/resume":
@@ -654,10 +671,26 @@ public final class AppCore {
                     for (String k : new String[]{"db_url", "email"}) if (b.containsKey(k)) f.put(k, Json.s(b.get(k)).trim());
                     for (String k : new String[]{"api_key", "password"}) if (!Json.s(b.get(k)).trim().isEmpty()) f.put(k, Json.s(b.get(k)).trim());
                     if (b.containsKey("auto")) f.put("auto", Json.b(b.get("auto")));
+                    if (b.containsKey("log")) f.put("log", Json.b(b.get("log")));
                     cfg.save();
                 }
                 return new Object[]{true, "☁️ Firebase 설정 저장됨"};
             }
+            case "/api/watch_ui": {
+                Map<String, Object> u = new LinkedHashMap<>();
+                for (String k : new String[]{"order", "sort", "fold", "hand"}) if (b.get(k) != null) u.put(k, b.get(k));
+                synchronized (cfg.lock) {
+                    Map<String, Object> cur = Json.obj(cfg.data.get("watch_ui"));
+                    if (!(cfg.data.get("watch_ui") instanceof Map)) cfg.data.put("watch_ui", cur);
+                    cur.putAll(u);
+                    cfg.save();
+                }
+                return new Object[]{true, ""};
+            }
+            case "/api/cloud/log":
+                return cloud.uploadLog(true);
+            case "/api/cloud/log_read":
+                return cloud.readLog();
             case "/api/cloud/test":
                 return cloud.test();
             case "/api/cloud/backup":
@@ -853,6 +886,7 @@ public final class AppCore {
         synchronized (cfg.lock) {
             s.put("slots", Json.copy(cfg.data.get("slots")));
             s.put("combos", Json.copy(cfg.data.get("combos")));
+            s.put("watch_ui", Json.copy(cfg.data.get("watch_ui")));
             s.put("watchlist", Json.s(cfg.data.get("watchlist")));
         }
         s.put("version", VERSION);
@@ -870,7 +904,6 @@ public final class AppCore {
         s.put("stock_alerts", cfg.copy("stock_alerts"));
         s.put("index_alerts", cfg.copy("index_alerts"));
         s.put("logs", Logx.lines(150));
-        s.put("alert_log", Logx.alerts(100));
         s.put("settings", Json.map("appkey", mask(Json.s(k.get("appkey"))), "secretkey", mask(Json.s(k.get("secretkey"))),
                 "mock", Json.b(k.get("mock")), "kakao_rest_key", mask(Json.s(kk.get("rest_key"))),
                 "kakao_client_secret", mask(Json.s(kk.get("client_secret"))), "port", port()));

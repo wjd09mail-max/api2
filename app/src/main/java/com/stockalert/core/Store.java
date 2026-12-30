@@ -175,11 +175,66 @@ public final class Store {
                 while (LINES.size() > 400) LINES.removeFirst();
             }
             System.out.println("[" + l.get("t") + "] " + msg);
+            if (!"debug".equals(level)) toFile(l.get("t") + " " + ("info".equals(level) ? "" : "[" + level + "] ") + msg);
+        }
+
+        // ───── 하루 로그 파일 (logs/yyyyMMdd.log, 7일 보관) ─────
+        private static volatile File dir;
+        private static final StringBuilder PEND = new StringBuilder();
+
+        public static void setDir(File d) {
+            d.mkdirs();
+            dir = d;
+            Thread t = new Thread(() -> {
+                while (true) {
+                    try {
+                        Thread.sleep(3000);
+                        flush();
+                    } catch (InterruptedException e) {
+                        return;
+                    } catch (Exception ignored) {
+                    }
+                }
+            }, "logfile");
+            t.setDaemon(true);
+            t.start();
+            File[] old = d.listFiles();
+            String keep = new SimpleDateFormat("yyyyMMdd", Locale.KOREA).format(new Date(System.currentTimeMillis() - 7 * 86_400_000L));
+            if (old != null) for (File f : old) if (f.getName().endsWith(".log") && f.getName().compareTo(keep) < 0) f.delete();
+        }
+
+        private static void toFile(String line) {
+            if (dir == null) return;
+            synchronized (PEND) {
+                if (PEND.length() < 2_000_000) PEND.append(line.replace("\n", " ⏎ ")).append('\n');
+            }
+        }
+
+        public static File todayFile() {
+            File d = dir;
+            return d == null ? null : new File(d, now("yyyyMMdd") + ".log");
+        }
+
+        public static synchronized void flush() {
+            File f = todayFile();
+            if (f == null) return;
+            String s;
+            synchronized (PEND) {
+                if (PEND.length() == 0) return;
+                s = PEND.toString();
+                PEND.setLength(0);
+            }
+            try (FileOutputStream o = new FileOutputStream(f, true)) {
+                o.write(s.getBytes(StandardCharsets.UTF_8));
+            } catch (Exception e) {
+                System.out.println("로그 파일 쓰기 실패: " + e);
+            }
         }
 
         public static void add(String msg) { add(msg, "info"); }
 
         public static void alert(String msg) {
+            toFile(now("HH:mm:ss") + " 🔔 " + msg);
             synchronized (ALERTS) {
                 ALERTS.addLast(Json.map("t", now("MM-dd HH:mm:ss"), "msg", msg));
                 while (ALERTS.size() > 200) ALERTS.removeFirst();

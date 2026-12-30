@@ -27,6 +27,13 @@ label{display:block;font-size:13px;color:var(--mu);margin:8px 0 4px}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.nf{flex:none}
 .slot{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.slot:last-child{border:0}
 .slot .n{width:18px;color:var(--mu);font-weight:700;text-align:center;flex:none}
+.grp{border:2px solid var(--gc);padding:0;overflow:hidden}.grp>.gh{margin:0;padding:10px 12px;background:linear-gradient(90deg,var(--gcb),transparent 85%);border-bottom:1px solid var(--gc);cursor:pointer;flex-wrap:wrap;row-gap:4px}
+.grp .gtag{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--gc);flex:none}
+.grp .gbar{display:flex;gap:6px;align-items:center;padding:7px 12px;border-bottom:1px solid var(--line)}.grp .gbar select{flex:1;min-width:0;padding:6px 8px;font-size:13px}.grp .gbar button{flex:none}
+.grp .gbody{padding:2px 10px 6px}.grp.fold .gbar,.grp.fold .gbody{display:none}.grp.fold>.gh{border-bottom:0}
+.grp .st{border:1px solid var(--line);border-left:4px solid var(--gc);border-radius:10px;padding:8px 10px;margin:8px 0;background:#ffffff06}.grp .st:first-of-type{border-top:1px solid var(--line)}
+.grp .st .mv{display:inline-flex;gap:3px}.grp .st .mv button{padding:4px 7px;font-size:12px}
+body.light .grp .st{background:#fafcff;border-color:#e3e8f0;border-left-color:var(--gc)}
 .crow{padding:8px 0;border-bottom:1px solid var(--line)}.crow:last-child{border:0}.crow .l1{display:flex;gap:6px;align-items:center}.crow .n{width:18px;color:var(--mu);font-weight:700;text-align:center;flex:none}
 .crow .cex{flex:1.3;min-width:0;font-family:ui-monospace,monospace;font-weight:700}.crow .cnm{flex:1;min-width:0}.crow .ci{font-size:12.5px;margin:4px 0 0 24px;color:var(--mu);word-break:keep-all}.crow .ci.err{color:#ff6b6b}
 .ops{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}.ops button{padding:5px 10px;font-size:13px;font-family:ui-monospace,monospace}.slot select,.slot input[type=text]{flex:1;min-width:0}
@@ -181,7 +188,6 @@ body.us .kronly{display:none!important}body:not(.us) .usonly{display:none!import
    <div class="row" style="margin-top:8px"><button data-act="report" data-kind="cond" data-how="open">📥 엑셀 저장·열기</button><button class="sec" data-act="report" data-kind="cond" data-how="share">📤 공유</button></div>
    <div class="mu" style="margin-top:10px">📅 <b>최근 20일 날짜별 분석</b> — 저장된 검출 기록으로 조건식별 당일 종가 · 다음날 시가/종가 · 3일/5일 후 수익률</div>
    <div class="row" style="margin-top:6px"><button data-act="report" data-kind="hist" data-how="open">📥 20일 분석 엑셀</button><button class="sec" data-act="report" data-kind="hist" data-how="share">📤 공유</button></div></div>
-  <div class="card"><h2>최근 알림 <span class="sp"></span><button class="sec sm" data-act="clearAlerts">🗑 전체 지우기</button></h2><div id="alerts"></div></div>
 </section>
 <section class="tab" id="t-trade">
   <div class="card" id="trStatus"></div>
@@ -193,6 +199,8 @@ body.us .kronly{display:none!important}body:not(.us) .usonly{display:none!import
    <div id="stList" style="margin-top:6px"></div>
    <h2 style="margin-top:12px">▶ 진행 중 <span class="mu" id="stCnt"></span><span class="sp"></span><button class="sec sm" data-act="storyClear">완료 지우기</button></h2><div id="stInst"></div></div>
   <div class="card anbtn"><div><b>📈 매수 종목 vs 지수 분석</b><div class="mu">매수 시점부터 종목과 코스피·코스닥 지수를 겹쳐 봅니다</div></div><button data-act="analysis">열기 →</button></div>
+  <div class="card kronly"><h2>🏭 프로그램 급감·급증 매매 <span class="sp"></span><button class="sm" data-act="prSheet">＋ 규칙 추가</button></h2><div id="trProg"></div>
+   <div class="mu" style="margin-top:6px">종목별 <b>프로그램 순매수</b>(1분마다 갱신)가 최근 N분 고점보다 X% 이상 줄면(급감) 또는 저점보다 X% 이상 늘면(급증) 매도·매수합니다. 규칙마다 <b>종목당 하루 1번</b>. 매도는 보유 종목만, 매수는 매수 시간·하루 최대 횟수 등 ⚙️ 자동매매 설정을 따릅니다.</div></div>
   <div class="card"><h2>🏛 지수 연동 매매 <span class="sp"></span><button class="sm" data-act="ruleSheet" data-ix="001">＋ 규칙 추가</button></h2><div id="trRules"></div>
    <div class="mu" style="margin-top:6px">지수 조건이 맞으면 정해 둔 동작을 <b>하루 1번</b> 실행합니다 (평일 09:00~15:20).</div></div>
   <div class="card"><h2>⚙️ 자동매매 설정</h2>
@@ -328,6 +336,7 @@ body.us .kronly{display:none!important}body:not(.us) .usonly{display:none!import
   <label>Realtime Database 주소</label><input id="fb_db" autocomplete="off" placeholder="https://내프로젝트-default-rtdb.firebaseio.com">
   <div class="grid2"><div><label>이메일</label><input id="fb_email" autocomplete="off" inputmode="email"></div><div><label>비밀번호 (6자 이상)</label><input id="fb_pw" type="password" autocomplete="off"></div></div>
   <div class="sw" style="margin:8px 0"><input type="checkbox" id="fb_auto"><span>자동 백업 (30분마다, 바뀐 게 있을 때만)</span></div>
+  <div class="sw" style="margin:8px 0"><input type="checkbox" id="fb_log"><span>📜 로그 파일 10분마다 올리기 (오늘 하루치를 덮어씀)</span></div>
   <div class="row"><button data-act="fbSave">저장</button><button class="sec" data-act="fbTest">연결 확인</button></div>
   <div class="row" style="margin-top:8px"><button data-act="fbBackup">☁️⬆ 지금 백업</button><button class="sec" data-act="fbList">☁️⬇ 불러오기</button></div>
   <div class="mu" id="fbLast" style="margin-top:6px"></div>
@@ -337,7 +346,12 @@ body.us .kronly{display:none!important}body:not(.us) .usonly{display:none!import
   <div class="row" style="margin-top:10px"><button class="sec" onclick="location.href='app://battery'">🔋 절전 제외 허용</button><button class="red" data-act="exit">✖ 앱 완전 종료</button></div>
   <div class="mu" style="margin-top:8px" id="ver"></div></div>
 </section>
-<section class="tab" id="t-log"><div class="card relcard" id="relCard"></div><div class="card"><h2>로그 <span class="sp"></span><label class="nf" style="margin:0;display:flex;align-items:center;gap:6px"><input type="checkbox" id="showDebug" checked>원본 응답</label></h2><div class="log" id="log"></div></div></section>
+<section class="tab" id="t-log"><div class="card relcard" id="relCard"></div>
+<div class="card"><h2>📜 로그 파일 <span class="sp"></span></h2><div class="mu">알림 · 매매 · 조건검색 기록을 날짜별 파일로 남깁니다 (폰에 7일 보관).</div>
+ <div class="row" style="margin-top:8px"><button data-act="report" data-kind="log" data-how="open">📥 오늘 로그 저장·열기</button><button class="sec" data-act="report" data-kind="log" data-how="share">📤 공유</button></div>
+ <div class="row" style="margin-top:6px"><button class="sec" data-act="logUp">☁️⬆ 지금 올리기</button><button class="sec" data-act="logRead">☁️ 클라우드 로그 보기</button></div>
+ <div class="mu" id="logCloud" style="margin-top:6px"></div></div>
+<div class="card"><h2>로그 <span class="sp"></span><label class="nf" style="margin:0;display:flex;align-items:center;gap:6px"><input type="checkbox" id="showDebug" checked>원본 응답</label></h2><div class="log" id="log"></div></div></section>
 </main>
 <nav><a href="#" data-t="watch" class="on"><i>📊</i>감시</a><a href="#" data-t="trade"><i>💰</i>매매</a><a href="#" data-t="acct"><i>🏦</i>계좌</a><a href="#" data-t="cond"><i>🔎</i>조건식</a><a href="#" data-t="alert"><i>🔔</i>알림</a><a href="#" data-t="set"><i>⚙️</i>설정</a><a href="#" data-t="log"><i>📜</i>로그</a></nav>
 <div id="mask"></div><div id="sheet"></div>
@@ -391,23 +405,43 @@ function storyPick(code){const nm=(S.watch.find(x=>x.code===code)||{}).name||cod
  :`<div class="empty">저장된 스토리가 없습니다.<br>매매 탭 📖 스토리 매매 → ＋ 새 스토리에서 만드세요.</div><div class="row"><button class="sec" data-act="close">닫기</button></div>`}`);
  const pv=()=>{const x=L.find(y=>y.id===$('#st_pick').value);$('#st_prev').innerHTML=x?(x.step_text||[]).map((t,i)=>`${i+1}. ${esc(t)}`).join('<br>'):'';};
  if(L.length){$('#st_pick').onchange=pv;pv();}}
-function stockRow(r,g){
+function stockRow(r,g,hand){
  const gi=g===MANUAL?null:r.groups.find(x=>x.name===g);
  const b=[];if(gi&&gi.hits>0)b.push(`<span class="badge hit">${gi.hits}회</span>`);if(gi&&!gi.active)b.push('<span class="badge">이탈</span>');
  if(r.mute)b.push('<span class="badge off">🔕</span>');const hp=held(r.code);if(hp)b.push(`<span class="badge live">보유 ${f(hp.qty)}주 <span class="${cls(hp.pnl)}">${sg(hp.pnl)}</span></span>`);if(r.custom)b.push('<span class="badge">⚙개별</span>');{const si=stInst(r.code);if(si)b.push(`<span class="badge" style="background:#16263f;color:#9cc2ff">📖${esc(si.story)} ${si.done?'완료':(si.step+1)+'/'+si.steps}</span>`);}if(planOf(r.code))b.push('<span class="badge" style="background:#16263f;color:#9cc2ff">🎯예약</span>');
  const info=[];if(gi&&gi.first)info.push('최초 '+gi.first);if(gi&&gi.last&&gi.last!==gi.first)info.push('최근 '+gi.last);
  if(r.entry_rate!=null)info.push(`편입후 <b class="${cls(r.entry_rate)}">${sg(r.entry_rate)}</b>`);
  return `<div class="st"><div class="l1" data-act="chart" data-code="${r.code}"><span class="nm link">${esc(r.name)}</span><span class="cd">${r.code} 📈</span>${b.join('')}<span class="px">${r.price?f(r.price):'-'}<small class="${cls(r.rate)}">${r.price?sg(r.rate):''}</small></span></div>
- <div class="l2"><span>${info.join(' · ')}</span><span class="bt"><button class="ic" data-act="stockSheet" data-code="${r.code}">🔔</button><button class="ic tg ${held(r.code)?'on':''}" data-act="tradeSheet" data-code="${r.code}" title="매수/매도">💰</button>${g===MANUAL||r.manual?`<button class="ic tg ${stInst(r.code)?'on':''}" data-act="storyPick" data-code="${r.code}" title="스토리 매매">📖</button>`:''}${g!==MANUAL&&!r.manual?`<button class="ic" data-act="addWL" data-code="${r.code}">⭐</button>`:''}<button class="ic" data-act="del" data-code="${r.code}" data-g="${enc(g)}">🗑</button></span></div>${progLine(r.code)}</div>`;}
+ <div class="l2"><span>${info.join(' · ')}</span><span class="bt"><button class="ic" data-act="stockSheet" data-code="${r.code}">🔔</button><button class="ic tg ${held(r.code)?'on':''}" data-act="tradeSheet" data-code="${r.code}" title="매수/매도">💰</button>${g===MANUAL||r.manual?`<button class="ic tg ${stInst(r.code)?'on':''}" data-act="storyPick" data-code="${r.code}" title="스토리 매매">📖</button>`:''}${g!==MANUAL&&!r.manual?`<button class="ic" data-act="addWL" data-code="${r.code}">⭐</button>`:''}<button class="ic" data-act="del" data-code="${r.code}" data-g="${enc(g)}">🗑</button>${hand?`<span class="mv"><button class="ic" data-act="sMv" data-d="-1" data-code="${r.code}" data-g="${enc(g)}">▲</button><button class="ic" data-act="sMv" data-d="1" data-code="${r.code}" data-g="${enc(g)}">▼</button></span>`:''}</span></div>${progLine(r.code)}</div>`;}
 
+// ── 감시 탭: 그룹 순서·정렬·접기 ──
+let WUI=null,wuiT=null;
+const GPAL=['#4f8cff','#f5a524','#22c55e','#c084fc','#ff6b6b','#14b8a6','#a3e635','#f472b6','#38bdf8','#fb923c'];
+function gColor(g){if(g===MANUAL)return '#f5c542';const i=(S.groups||[]).indexOf(g);if(i>=0)return GPAL[i%GPAL.length];let h=7;for(const ch of g)h=(h*31+ch.codePointAt(0))>>>0;return GPAL[h%GPAL.length];}
+function wui(){if(!WUI){const u=S.watch_ui||{};WUI={order:u.order||[],sort:u.sort||{},fold:u.fold||{},hand:u.hand||{}};}return WUI;}
+function wuiSave(){clearTimeout(wuiT);wuiT=setTimeout(()=>api('/api/watch_ui',WUI),300);}
+const SORTS=[['last','🕒 최근 검출순'],['first','🕘 처음 검출순'],['hits','🔁 검출 횟수순'],['rate','📈 등락률 높은순'],['rate_lo','📉 등락률 낮은순'],['entry','💹 편입후 수익순'],['name','가나다순'],['hand','✋ 직접 정렬 (▲▼)']];
+function gOrder(hasMan){const all=[...(hasMan?[MANUAL]:[]),...S.groups];const O=wui().order.filter(g=>all.includes(g));return [...O,...all.filter(g=>!O.includes(g))];}
+function sortRows(rows,g){const m=wui().sort[g]||'last';const G=r=>g===MANUAL?{}:(r.groups.find(x=>x.name===g)||{});
+ const by={last:(a,b)=>(G(b).last||G(b).first||'').localeCompare(G(a).last||G(a).first||''),first:(a,b)=>(G(a).first||'').localeCompare(G(b).first||''),hits:(a,b)=>(G(b).hits||0)-(G(a).hits||0),
+  rate:(a,b)=>(b.rate||0)-(a.rate||0),rate_lo:(a,b)=>(a.rate||0)-(b.rate||0),entry:(a,b)=>(b.entry_rate??-1e9)-(a.entry_rate??-1e9),name:(a,b)=>String(a.name).localeCompare(String(b.name),'ko')};
+ if(m==='hand'){const H=wui().hand[g]||[];const ix=c=>{const i=H.indexOf(c);return i<0?-1:i;};return rows.sort((a,b)=>{const A=ix(a.code),B=ix(b.code);if(A<0&&B<0)return by.last(a,b);if(A<0)return -1;if(B<0)return 1;return A-B;});}   // 새로 잡힌 종목은 맨 위
+ return rows.sort(by[m]||by.last);}
+document.addEventListener('change',e=>{const el=e.target;if(el.classList&&el.classList.contains('gsort')){const g=dec(el.dataset.g);const W=wui();W.sort[g]=el.value;
+ if(el.value==='hand'&&!(W.hand[g]||[]).length){const card=el.closest('.grp');W.hand[g]=[...card.querySelectorAll('.st .l1')].map(x=>x.dataset.code);}
+ wuiSave();renderWatch();if(el.value==='hand')toast('✋ 종목의 ▲▼로 순서를 바꾸세요');}});
 function renderWatch(){
+ if(document.activeElement&&document.activeElement.classList&&document.activeElement.classList.contains('gsort'))return;
  $('#ixs').innerHTML=S.indices.map(i=>`<div class="ix"><span class="nm link" data-act="chart" data-ix="${i.code}">${i.name}</span><span class="v">${i.price?f(i.price,2):'-'} <span class="${cls(i.rate)}">${i.price?sg(i.rate):''}</span></span>${i.enabled?'<span class="badge live">알림 ON</span>':'<span class="badge off">알림 OFF</span>'}<button class="ic" data-act="ixSheet" data-code="${i.code}">🔔</button></div>`).join('');
  const actv=Object.values(S.active);let html='';
- const man=S.watch.filter(r=>r.manual);
- if(man.length)html+=`<div class="card"><h2>⭐ 관심종목 <span class="mu">${man.length}종목</span><span class="sp"></span></h2>${man.map(r=>stockRow(r,MANUAL)).join('')}</div>`;
- for(const g of S.groups){const rows=S.watch.filter(r=>r.groups.some(x=>x.name===g));
-  rows.sort((a,b)=>{const A=a.groups.find(x=>x.name===g),B=b.groups.find(x=>x.name===g);return (B.last||'').localeCompare(A.last||'');});
-  html+=`<div class="card"><h2>🔎 ${esc(g)} <span class="mu">${rows.length}종목</span>${actv.includes(g)?`<span class="badge live">${S.scan_min>0?S.scan_min+'분 주기'+(S.next_scan_sec>=0?' · '+mmss(S.next_scan_sec):''):'실시간'}</span>`:''}<span class="sp"></span>${rows.length?`<button class="sec sm" data-act="clear" data-g="${enc(g)}">비우기</button>`:''}</h2>${rows.length?rows.map(r=>stockRow(r,g)).join(''):'<div class="empty">아직 검색된 종목이 없습니다</div>'}</div>`;}
+ const man=S.watch.filter(r=>r.manual);const W=wui();
+ const keys=gOrder(man.length>0);
+ keys.forEach((g,gi)=>{const isM=g===MANUAL;const rows=sortRows(isM?man.slice():S.watch.filter(r=>r.groups.some(x=>x.name===g)),g);
+  const c=gColor(g),fold=!!W.fold[g],mode=W.sort[g]||'last',hand=mode==='hand';
+  const icon=isM?'⭐':g.startsWith('🔗 ')||g.startsWith('🛠 ')?'':'🔎';const title=isM?'관심종목':g;
+  html+=`<div class="card grp ${fold?'fold':''}" style="--gc:${c};--gcb:${c}33"><h2 class="gh" data-act="gFold" data-g="${enc(g)}"><span class="gtag"></span>${icon} ${esc(title)} <span class="mu">${rows.length}종목</span>${!isM&&actv.includes(g)?`<span class="badge live">${S.scan_min>0?S.scan_min+'분 주기'+(S.next_scan_sec>=0?' · '+mmss(S.next_scan_sec):''):'실시간'}</span>`:''}<span class="sp"></span><span class="mu" style="font-size:13px">${fold?'▸ 펼치기':'▾'}</span></h2>
+  <div class="gbar"><select class="gsort" data-g="${enc(g)}">${SORTS.map(([k,n])=>`<option value="${k}" ${k===mode?'selected':''}>${n}</option>`).join('')}</select><button class="ic nf" data-act="gMv" data-d="-1" data-g="${enc(g)}" ${gi===0?'disabled':''} title="그룹 위로">⬆</button><button class="ic nf" data-act="gMv" data-d="1" data-g="${enc(g)}" ${gi===keys.length-1?'disabled':''} title="그룹 아래로">⬇</button>${!isM&&rows.length?`<button class="sec sm nf" data-act="clear" data-g="${enc(g)}">비우기</button>`:''}</div>
+  <div class="gbody">${rows.length?rows.map(r=>stockRow(r,g,hand)).join(''):'<div class="empty">아직 검색된 종목이 없습니다</div>'}</div></div>`;});
  if(!S.groups.length&&!man.length)html=`<div class="card"><div class="empty">감시 중인 종목이 없습니다.<br>▶시작 → 🔎조건식 탭에서 조건식을 <b>적용</b>하거나 <b>🔍</b>를 누르세요.</div></div>`;
  $('#groups').innerHTML=html;}
 
@@ -423,15 +457,17 @@ function renderTrade(){const T=S.trade,C=S.trade_cfg;const buySlots=(S.slots||[]
  $('#trPos').innerHTML=T.positions.length?T.positions.map(p=>`<div class="st"><div class="l1" data-act="chart" data-code="${p.code}"><span class="nm link">${esc(p.name)}</span><span class="cd">${p.code}</span>${p.auto?'<span class="badge live">🤖자동매도</span>':'<span class="badge">자동매도 OFF</span>'}${p.custom?'<span class="badge">⚙개별</span>':''}${p.bot?'':'<span class="badge">직접보유</span>'}${p.pending?'<span class="badge off">매도중</span>':''}${p.wait?'<span class="badge">체결대기</span>':''}<span class="px">${f(p.last)}<small class="${cls(p.pnl)}">${sg(p.pnl)}</small></span></div>
   <div class="l2"><span>${f(p.qty)}주 · 평단 ${f(p.avg)} · <b class="${cls(p.pnl)}">${(p.last-p.avg)*p.qty>=0?'+':''}${M((p.last-p.avg)*p.qty)}</b>${p.auto?`<br>익절 ${p.eff.tp_price?M(p.eff.tp_price):'+'+p.eff.take_profit+'%'} · 손절 ${p.eff.sl_price?M(p.eff.sl_price):'−'+p.eff.stop_loss+'%'}${p.eff.trail_pct>0?' · 트레일링 '+p.eff.trail_pct+'%':''}${p.bear?' · 🕯'+esc(p.bear):''}${p.eff.sl_confirm>0?' · ⏳손절 1분확인':''}${p.eff.tp_bear_min>0?' · 🎯익절 후 '+p.eff.tp_bear_min+'분 음봉':''}${p.sl_wait>=0?`<br><b style="color:var(--warn,#f5a623)">⏳ 손절 확인 중 ${p.sl_wait}초</b>`:''}${p.tp_armed?`<br><b style="color:#9cc2ff">🎯 익절 도달 · ${p.eff.tp_bear_min}분봉 음봉 대기</b>`:''}`:''}</span><span class="bt"><button class="sec sm" data-act="posSheet" data-code="${p.code}">⚙ 설정</button><button class="red sm" data-act="trSell" data-code="${p.code}">매도</button></span></div></div>`).join(''):'<div class="empty">보유 종목이 없습니다</div>';
  $('#trRules').innerHTML=ruleList(T.rules);
+ $('#trProg').innerHTML=(T.prog_rules||[]).length?T.prog_rules.map(r=>`<div class="od"><span class="badge ${r.enabled?'live':''}">${r.dir==='surge'?'▲ 급증':'▼ 급감'}</span> <b>${esc(r.cond)}</b><br>→ ${esc(r.action)}${r.fired.length?`<div class="mu">오늘 실행: ${r.fired.map(esc).join(', ')}</div>`:''}
+  <div class="row" style="margin-top:4px;justify-content:flex-end;gap:6px"><span></span>${r.fired.length?`<button class="sec sm nf" data-act="prOp" data-op="rearm" data-id="${r.id}">다시 실행 가능</button>`:''}<button class="sec sm nf" data-act="prSheet" data-id="${r.id}">수정</button><button class="sec sm nf" data-act="prOp" data-op="toggle" data-id="${r.id}">${r.enabled?'끄기':'켜기'}</button><button class="sec sm nf" data-act="prOp" data-op="del" data-id="${r.id}">🗑</button></div></div>`).join(''):'<div class="empty">규칙이 없습니다 – ＋ 규칙 추가</div>';
  const PL=T.plans||[];$('#plCnt').textContent=PL.length?PL.length+'건':'';
  $('#trPlans').innerHTML=PL.length?PL.map(x=>`<div class="plan"><div class="l1"><span class="nm link" data-act="chart" data-code="${x.code}"><b>${esc(x.name||x.code)}</b></span><span class="cd mu">${x.code}</span>${x.price?`<span>${f(x.price)} <small class="${cls(x.rate)}">${sg(x.rate)}</small></span>`:''}<span class="bt"><button class="sec sm" data-act="tradeSheet" data-code="${x.code}">수정</button> <button class="sec sm" data-act="plCancel" data-code="${x.code}">취소</button></span></div>
   <div class="mu" style="margin-top:3px">${x.auto?`<span class="badge off">🤖 자동 · ${x.until}까지</span> `:''}🎯 ${esc(x.text)}${x.sell?'<br>🕯 매수 후 '+esc(x.sell):''}</div></div>`).join(''):'<div class="empty">예약이 없습니다</div>';
  $('#trOrders').innerHTML=T.orders.length?T.orders.map(o=>`<div class="od"><span class="mu">${o.t}</span> <span class="s ${o.side==='매수'?'up':'dn'}">${o.side}</span><b>${esc(o.name||o.code)}</b> ${f(o.qty)}주 ${o.price?'@'+f(o.price):''} ${o.ok?'✅':'❌'}<div class="mu">${esc(o.reason)} · ${esc(o.msg)}</div></div>`).join(''):'<div class="empty">오늘 주문이 없습니다</div>';
  if(!trFilled){trFilled=true;for(const k in C){const el=$('#tr_'+k);if(!el)continue;if(el.type==='checkbox')el.checked=!!C[k];else el.value=C[k];}$('#tr_tp_bear').checked=C.tp_bear_min>0;$('#tr_tp_bear_min').value=C.tp_bear_min>0?C.tp_bear_min:3;amUI();}}
 let fbFilled=false;
-function renderCloud(){const c=S.cloud;if(!c)return;if(!fbFilled){fbFilled=true;$('#fb_db').value=c.db_url||'';$('#fb_email').value=c.email||'';$('#fb_auto').checked=!!c.auto;
+function renderCloud(){const c=S.cloud;if(!c)return;if(!fbFilled){fbFilled=true;$('#fb_db').value=c.db_url||'';$('#fb_email').value=c.email||'';$('#fb_auto').checked=!!c.auto;$('#fb_log').checked=c.log!==false;
   $('#fb_key').placeholder=c.has_key?'저장됨 (바꿀 때만 입력)':'AIza…';$('#fb_pw').placeholder=c.has_pw?'저장됨 (바꿀 때만 입력)':'';}
- $('#fbBadge').innerHTML=c.on?(c.auto?'<span class="badge live">자동 백업 ON</span>':'<span class="badge">수동</span>'):'<span class="badge off">미설정</span>';$('#fbLast').textContent=c.last||'';}
+ $('#fbBadge').innerHTML=c.on?(c.auto?'<span class="badge live">자동 백업 ON</span>':'<span class="badge">수동</span>'):'<span class="badge off">미설정</span>';$('#fbLast').textContent=c.last||'';const ll=$('#logCloud');if(ll)ll.textContent=c.on?(c.log!==false?`☁️ ${c.log_min||10}분마다 자동으로 올림 · ${c.log_last||'아직 안 올림'}`:'☁️ 로그 자동 올리기 꺼짐 (설정 → Firebase)'):'☁️ Firebase를 설정하면 로그를 10분마다 클라우드에 올립니다 (설정 탭)';}
 async function fbList(){openSheet(`<h3>☁️ Firebase 백업 불러오기</h3><div id="fbL" class="mu">불러오는 중…</div><div class="row" style="margin-top:10px"><button class="sec" data-act="close">닫기</button></div>`);
  const r=await api('/api/cloud/list',{});if(!r.ok){$('#fbL').textContent=r.msg;return;}const D=r.data.days;
  if(!D.length){$('#fbL').textContent='저장된 백업이 없습니다. 먼저 ☁️⬆ 지금 백업을 누르세요.';return;}
@@ -459,7 +495,6 @@ function render(){
  $('#dot').className='dot '+(S.connected?'on':S.error?'err':'');
  $('#btnStart').style.display=S.running?'none':'';$('#btnStop').style.display=S.running?'':'none';
  renderWatch();renderTrade();renderStory();renderRel();
- $('#alerts').innerHTML=S.alert_log.length?S.alert_log.slice(0,30).map(a=>`<div class="alert"><div class="t">${a.t}</div>${esc(a.msg)}</div>`).join(''):'<div class="empty">아직 알림이 없습니다</div>';
  const dbg=$('#showDebug').checked;
  $('#log').innerHTML=S.logs.slice().reverse().filter(l=>dbg||l.lv!=='debug').map(l=>`<div class="${l.lv}">[${l.t}] ${esc(l.msg)}</div>`).join('');
  $('#recips').innerHTML=S.recipients.length?S.recipients.map(r=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>💬 <b>${esc(r.name)}</b> <span class="mu">(~${r.ok_until})</span>${r.scope_ok?'':' <span class="badge off">메시지 권한 없음</span>'}</span><button class="sec sm nf" data-act="delR" data-n="${enc(r.name)}">삭제</button></div>`).join(''):'<div class="mu">아직 연결된 사람이 없습니다.</div>';
@@ -512,6 +547,25 @@ function startSheet(){const cur=S.scan_min||0;const opts=[[0,'⚡ 실시간'],[1
  openSheet(`<h3>조건검색 방식 선택</h3><div class="mu" style="margin-bottom:12px">⚡실시간: 키움이 편입 신호를 보내는 즉시 알림<br>N분: N분마다 조건식을 다시 검색해서 새로 잡힌 종목 알림 (실시간 신호가 안 올 때 사용)</div>
  <div class="grid3">${opts.map(([m,l])=>`<button class="${m===cur?'':'sec'}" data-act="mode" data-m="${m}">${l}${m===cur?' ✓':''}</button>`).join('')}</div>
  <div class="row" style="margin-top:12px"><button class="sec" data-act="close">취소</button></div>`);}
+function prSheet(id){const r=((S.trade.prog_rules||[]).find(x=>x.id===id))||{dir:'drop',pct:30,win:10,base:10000,target:'held',act:'sell_all',amount:S.trade_cfg.buy_amount};
+ const o=(v,cur,t)=>`<option value="${v}" ${String(v)===String(cur)?'selected':''}>${t}</option>`;
+ openSheet(`<h3>🏭 프로그램 ${id?'규칙 수정':'급감·급증 규칙 추가'}</h3>
+ <label>언제</label><select id="pr_dir">${o('drop',r.dir,'▼ 급감: 순매수가 고점보다 X% 이상 줄면')}${o('surge',r.dir,'▲ 급증: 순매수가 저점보다 X% 이상 늘면')}</select>
+ <div class="grid2"><div><label>기간</label><select id="pr_win">${[1,3,5,10,15,20,30,60,0].map(m=>o(m,r.win,m?'최근 '+m+'분':'오늘 장 시작부터')).join('')}</select></div><div><label>변화 % 이상</label><input id="pr_pct" inputmode="decimal" value="${r.pct}"></div></div>
+ <label id="pr_baseL">기준 수량(주) 이상</label><input id="pr_base" inputmode="numeric" value="${r.base}">
+ <div class="mu" id="pr_baseH" style="margin-top:3px"></div>
+ <label>동작</label><select id="pr_act">${o('sell_all',r.act,'📤 전량 매도')}${o('sell_half',r.act,'📤 절반 매도')}${o('buy',r.act,'💰 매수')}</select>
+ <label>대상 종목</label><select id="pr_tg">${o('held',r.target,'💼 보유 종목')}${o('cond',r.target,'🔎 조건검색 종목')}${o('watch',r.target,'⭐ 관심종목')}${o('all',r.target,'📊 감시 중인 모든 종목')}</select>
+ <div id="pr_amtBox"><label>매수 금액 (원)</label><input id="pr_amt" inputmode="numeric" value="${r.amount||S.trade_cfg.buy_amount}"></div>
+ <div class="help" id="pr_prev" style="margin-top:8px"></div>
+ <div class="row" style="margin-top:10px"><button data-act="prSave" data-id="${id||''}">${id?'저장':'추가'}</button><button class="sec" data-act="close">닫기</button></div>`);
+ const ui=()=>{const up=$('#pr_dir').value==='surge',buy=$('#pr_act').value==='buy';$('#pr_amtBox').style.display=buy?'':'none';
+  $('#pr_tg').querySelector('[value=held]').disabled=buy;if(buy&&$('#pr_tg').value==='held')$('#pr_tg').value='cond';
+  $('#pr_baseL').textContent=up?'늘어난 양(주) 이상':'고점 순매수(주) 이상';
+  $('#pr_baseH').textContent=up?'잔잔한 움직임에 실행되지 않도록, 순매수가 최소 이만큼은 늘어야 합니다.':'고점이 이 수량 이상이었던 종목만 봅니다 (작은 수량의 등락은 무시).';
+  const w=+$('#pr_win').value,p=$('#pr_pct').value||'?',bs=f(+$('#pr_base').value||0);
+  $('#pr_prev').innerHTML=`예) ${up?`${w?'최근 '+w+'분':'오늘'} 저점 −2,000주 → 지금 +${bs}주`:`${w?'최근 '+w+'분 안의':'오늘'} 고점 ${bs}주 → 지금 ${f(Math.round((+$('#pr_base').value||0)*(1-(+p||0)/100)))}주`} 이면 <b>${({sell_all:'전량 매도',sell_half:'절반 매도',buy:'매수'})[$('#pr_act').value]}</b>`;};
+ ['pr_dir','pr_act','pr_win','pr_pct','pr_base'].forEach(k=>{$('#'+k).oninput=ui;$('#'+k).onchange=ui;});ui();}
 function ruleList(rs){return rs.length?rs.map(r=>`<div class="od"><span class="badge ${r.enabled?'live':''}">${r.name}</span> <b>${esc(r.cond)}</b> → ${esc(r.action)} ${r.fired?'<span class="badge off">오늘 실행됨</span>':''}
  <div class="row" style="margin-top:4px;justify-content:flex-end;gap:6px"><span></span>${r.fired?`<button class="sec sm nf" data-act="ruleOp" data-op="rearm" data-id="${r.id}">다시 실행 가능</button>`:''}<button class="sec sm nf" data-act="ruleOp" data-op="toggle" data-id="${r.id}">${r.enabled?'끄기':'켜기'}</button><button class="sec sm nf" data-act="ruleOp" data-op="del" data-id="${r.id}">🗑</button></div></div>`).join(''):'<div class="empty">규칙이 없습니다 – ＋ 규칙 추가</div>';}
 const PRESET_US={SPY:{inv:['SH','ProShares 숏 S&P500'],lev:['SSO','ProShares 울트라 S&P500']},QQQ:{inv:['PSQ','ProShares 숏 QQQ'],lev:['QLD','ProShares 울트라 QQQ']},DIA:{inv:['DOG','ProShares 숏 다우30'],lev:['DDM','ProShares 울트라 다우30']}};
@@ -678,7 +732,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  case 'storyStop':{if(!await ask('이 종목의 스토리를 중단할까요?\n보유 주식은 그대로 두고 일반 자동매도 설정을 따릅니다.','중단'))break;await act('/api/story/stop',{code});stSig='';break;}
  case 'storyClear':await act('/api/story/clear_done',{});stSig='';break;
  case 'storyPick':storyPick(code);break;
- case 'fbSave':act('/api/cloud/settings',{api_key:$('#fb_key').value.trim(),db_url:$('#fb_db').value.trim(),email:$('#fb_email').value.trim(),password:$('#fb_pw').value,auto:$('#fb_auto').checked}).then(()=>{$('#fb_key').value='';$('#fb_pw').value='';fbFilled=false;});break;
+ case 'fbSave':act('/api/cloud/settings',{api_key:$('#fb_key').value.trim(),db_url:$('#fb_db').value.trim(),email:$('#fb_email').value.trim(),password:$('#fb_pw').value,auto:$('#fb_auto').checked,log:$('#fb_log').checked}).then(()=>{$('#fb_key').value='';$('#fb_pw').value='';fbFilled=false;});break;
  case 'fbTest':act('/api/cloud/test');break;
  case 'fbBackup':toast('☁️ 백업 중…');act('/api/cloud/backup');break;
  case 'fbList':fbList();break;
@@ -692,7 +746,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  case 'clearAlerts':{if(!await ask('최근 알림을 모두 지울까요?','전체 지우기'))break;await act('/api/alert_log/clear',{});break;}
  case 'report':{const kind=b.dataset.kind,how=b.dataset.how;
   if(/; wv\)/.test(navigator.userAgent)){location.href=`app://save?kind=${kind}&act=${how}`;break;}
-  toast('엑셀 만드는 중…');const x=document.createElement('a');x.href=`/api/report/${kind}.xlsx?t=${encodeURIComponent(PIN)}`;x.download='';document.body.appendChild(x);x.click();x.remove();break;}
+  toast(kind==='log'?'로그 파일 받는 중…':'엑셀 만드는 중…');const x=document.createElement('a');x.href=`/api/report/${kind}.xlsx?t=${encodeURIComponent(PIN)}`;x.download='';document.body.appendChild(x);x.click();x.remove();break;}
  case 'sSearch':stockSearch();break;
  case 'plCancel':{if(!await ask('이 종목의 매수 예약을 취소할까요?','예약 취소'))break;const r=await act('/api/plan/cancel',{code});if(r&&r.ok)closeSheet();break;}
  case 'plAdd':{const o={code,name:SNAME[code]||((S.watch.find(x=>x.code===code)||{}).name)||'',type:$('#pl_type').value,hside:$('#pl_hside').value,hmult:$('#pl_hmult').value,basis:$('#pl_basis').value,pct:$('#pl_pct').value,base:$('#pl_base').value,min:$('#pl_min').value,cnt:$('#pl_cnt').value,amount:$('#pl_amount').value,bear_min:$('#pl_bear_min').value,bear_cnt:$('#pl_bear_cnt').value};
@@ -727,6 +781,13 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  case 'ruleAdd':{const r={};['index','cond','value','minutes','action','scope','pct','code','name','amount'].forEach(k=>r[k]=gv('ru_'+k));
    const txt=$('#ru_action').selectedOptions[0].text;if(r.action!=='halt_buy'&&r.action!=='resume_buy'&&!await ask(`${ixNm(r.index)} ${$('#ru_cond').selectedOptions[0].text.replace('N',r.value).replace('X',r.value)} → ${txt}${r.action==='buy'?' ('+r.code+' '+M(+r.amount)+')':''}\n이 규칙을 추가할까요?`,'추가'))break;
    const res=await act('/api/trade/ixrule',{op:'add',rule:r});if(res&&res.ok)closeSheet();break;}
+ case 'logUp':{const r=await api('/api/cloud/log',{});toast(r.msg);break;}
+ case 'logRead':{const r=await api('/api/cloud/log_read',{});if(!r.ok){toast('⚠️ '+r.msg);break;}const L=r.data||{};const t=String(L.text||'');const lines=t.trim().split('\n');
+  openSheet(`<h3>☁️ 클라우드 로그 ${esc(String(L.day||'').replace(/(\d{4})(\d\d)(\d\d)/,'$1-$2-$3'))}</h3><div class="mu">${esc(L.time||'')} 올림 · ${f(L.lines||0)}줄${L.cut?' (최근 것만)':''} · 최근 300줄, 최신이 위</div><div class="log" style="max-height:60vh;overflow:auto;margin-top:6px">${lines.slice(-300).reverse().map(x=>`<div>${esc(x)}</div>`).join('')}</div><div class="row" style="margin-top:10px"><button class="sec" data-act="close">닫기</button></div>`);break;}
+ case 'prSheet':prSheet(b.dataset.id);break;
+ case 'prSave':{const rule={id:b.dataset.id||'',dir:$('#pr_dir').value,win:+$('#pr_win').value,pct:$('#pr_pct').value,base:$('#pr_base').value,act:$('#pr_act').value,target:$('#pr_tg').value,amount:$('#pr_amt').value};
+  const r=await api('/api/trade/prog_rule',{op:'save',rule});toast(r.msg);if(r.ok){closeSheet();refresh();}break;}
+ case 'prOp':{const op=b.dataset.op;if(op==='del'&&!await ask('이 규칙을 삭제할까요?','삭제'))break;act('/api/trade/prog_rule',{op,rule:{id:b.dataset.id}});break;}
  case 'ruleOp':{const op=b.dataset.op;if(op==='del'&&!await ask('이 규칙을 삭제할까요?','삭제'))break;act('/api/trade/ixrule',{op,rule:{id:b.dataset.id}});if(op!=='toggle')closeSheet();break;} case 'posSheet':posSheet(code);break;
  case 'doBuy':{const qty=gv('b_qty'),amount=gv('b_amount'),type=$('#b_type').value,price=gv('b_price'),manage=$('#b_manage').checked;const r=S.watch.find(x=>x.code===code);
    const what=qty?qty+'주':M(+amount.replace(/,/g,''))+'어치';if(!await ask(`${r?r.name:code} ${what}를 ${type==='market'?'시장가':M(+price.replace(/,/g,''))+' 지정가'}로 매수할까요?`+(S.trade.mock?'':'\n⚠ 실전 계좌 주문입니다'),'매수'))break;
@@ -750,6 +811,10 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  case 'del':{const g=dec(b.dataset.g||'');const r=S.watch.find(x=>x.code===code);const nm=r?r.name:code;
    const where=g===''?'모든 목록':(g===MANUAL?'관심종목':'['+g+']');if(!await ask(`${nm} 을(를) ${where}에서 삭제할까요?`,'삭제'))break;
    await act('/api/watch/remove',{code,group:g});closeSheet();formsFilled=false;break;}
+ case 'gFold':{const g=dec(b.dataset.g);const W=wui();W.fold[g]=!W.fold[g];wuiSave();renderWatch();break;}
+ case 'gMv':{const g=dec(b.dataset.g),d=+b.dataset.d;const W=wui();const K=gOrder(S.watch.some(r=>r.manual));const i=K.indexOf(g),j=i+d;if(i<0||j<0||j>=K.length)break;[K[i],K[j]]=[K[j],K[i]];W.order=K;wuiSave();renderWatch();break;}
+ case 'sMv':{const g=dec(b.dataset.g),d=+b.dataset.d;const W=wui();const card=b.closest('.grp');const L=[...card.querySelectorAll('.st .l1')].map(x=>x.dataset.code);const i=L.indexOf(code),j=i+d;if(i<0||j<0||j>=L.length)break;[L[i],L[j]]=[L[j],L[i]];
+  const old=(W.hand[g]||[]).filter(c=>!L.includes(c));W.hand[g]=[...L,...old].slice(0,300);wuiSave();renderWatch();break;}
  case 'clear':{const g=dec(b.dataset.g);if(await ask(`[${g}] 목록을 모두 비울까요?`,'비우기'))act('/api/watch/clear',{group:g});break;}
  }});
 /* ───── 🏦 계좌현황 ───── */
@@ -919,8 +984,9 @@ async function condQ(name){openSheet(`<h3>❓ ${esc(name)}</h3><div id="cqBody" 
  catch(e){$('#cqBody').textContent='분석 실패';}}
 
 /* ───── 버전 · 업데이트 내역 ───── */
-const UI_VER='4.3.0';
+const UI_VER='4.4.0';
 const RELEASES=[
+ {v:'4.4.0',d:'2026-12-30',items:['📊 감시 탭: 조건식마다 색 박스 · 그룹 ⬆⬇ 순서 · 접기 · 종목 정렬(최근/처음 검출·횟수·등락률·편입후·이름·✋직접 ▲▼)','🏭 매매 탭: 프로그램 순매수 급감·급증(%) 시 매도/매수 규칙','📜 최근 알림 삭제 → 날짜별 로그 파일(7일) · 클라우드에 10분마다 오늘 하루치 덮어쓰기']},
  {v:'4.3.0',d:'2026-12-29',items:['조건검색식 슬롯 5개 → 10개','🔗 조합 감시: 슬롯 번호를 묶어 겹친 종목만 따로 알림 · 💰자동매수 (예: 1&2, 2&4&6)','& 그리고 · | 또는 · ^ XOR(딱 하나만) · ! 아님 · 괄호','조합 그룹은 감시 탭에 🔗 그룹으로 표시, 📖 스토리 편입 조건으로도 선택 가능']},
  {v:'4.2.0',d:'2026-12-27',items:['🛠 조건식 만들기: 영웅문 방식(항목 A·B·C + 조합식) · 항목마다 설명과 영웅문 검색어','🧪 기간 검증: 보유 기간별 승률·평균수익·최대상승/하락 · 아무 날 산 것과 비교 · 엑셀','🔬 선택 종목 공통 조건 찾기 (급등 첫날 / 급등 전날 / 지정일)','📡 앱이 직접 실시간 검색 → 감시 탭 🛠 그룹 · 카톡 알림 · 자동매수','📋 영웅문 따라 만들기 안내 · 📤 파일 내보내기 / 📥 가져오기']},
  {v:'4.1.0',d:'2026-12-23',items:['⭐ 감시 탭: 관심종목을 지수 바로 아래로','🏭 종목 줄: 프로그램 · 외인 · 기관 순매수 (1분·5분 대신)','📖 관심종목에서 저장된 스토리를 골라 바로 시작','폴드 전면 화면: 프로그램 상세의 프로그램·개인·외국인·기관 한 줄','☁️ Firebase 백업·불러오기: 설정 · 스토리 · 당일 매매와 수익률 · 조건검색 기록']},
